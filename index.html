@@ -93,14 +93,20 @@ h1{font:900 40px/1 var(--sans);margin:0 0 0 4px;letter-spacing:-.035em;color:var
 .eye{width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1);position:relative}
 .eye b{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--ink);left:12px;top:12px;transition:transform .08s}
 
-/* --- the shutter (add) button --- */
-#shutter{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;
-  width:74px;height:74px;border-radius:50%;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.14);display:grid;place-items:center}
-#shutter span{width:52px;height:52px;border-radius:50%;
-  background:conic-gradient(#FFD36E,#FF9E7A,#E58BD6,#9AA8FF,#7FD8D0,#B8E07A,#FFD36E);
-  -webkit-mask:radial-gradient(circle,transparent 13px,#000 14px);mask:radial-gradient(circle,transparent 13px,#000 14px);
-  transition:transform .5s cubic-bezier(.3,1.4,.4,1)}
-#shutter:active span{transform:rotate(120deg) scale(.92)}
+/* --- the add button: a blank sticker with its corner peeling up --- */
+#shutter{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:30;width:72px;height:72px;
+  transform:translateX(-50%) rotate(-5deg);transition:transform .25s cubic-bezier(.3,1.5,.4,1);
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.16)) drop-shadow(0 8px 14px rgba(0,0,0,.14))}
+#shutter span{position:absolute;inset:0;background:#fff;border-radius:20px;display:grid;place-items:center;
+  font:900 40px/1 var(--sans);color:var(--ink);
+  clip-path:polygon(0 0,100% 0,100% 70%,70% 100%,0 100%)}            /* corner cut where it peels */
+#shutter::after{content:"";position:absolute;right:0;bottom:0;width:30%;height:30%;
+  background:linear-gradient(135deg,#D8D3C7,#F3F0E9);   /* the curled-up flap */
+  border-radius:0 0 20px 0;transform-origin:0 0;clip-path:polygon(0 0,100% 0,0 100%);
+  transition:transform .25s cubic-bezier(.3,1.5,.4,1)}
+#shutter:hover{transform:translateX(-50%) rotate(-2deg) scale(1.04)}
+#shutter:hover::after{transform:scale(1.25)}
+#shutter:active{transform:translateX(-50%) rotate(0deg) scale(.92)}
 
 /* --- sheets (add + detail) --- */
 .sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
@@ -194,7 +200,7 @@ button{touch-action:manipulation}
   </div>
 </header>
 
-<button id="shutter" aria-label="Add a thing"><span></span></button>
+<button id="shutter" aria-label="Add a thing"><span>+</span></button>
 <input type="file" id="photo" accept="image/*" hidden>
 <input type="file" id="backupFile" accept="application/json,.json" hidden>
 
