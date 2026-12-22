@@ -8,7 +8,7 @@
 <meta name="claude:search" content="A home inventory keeper where every thing you keep is a cut-out sticker on a dotted board. Snap a photo and it turns into a white-bordered sticker that slaps onto the board; tap one to see and change how many you have, with a pile of sticker copies showing the count. Drag stickers around, filter by category and tidy them into rows. Like a sticker book, pantry tracker or household stock list.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;800;900&family=DM+Mono:wght@500&family=Instrument+Serif&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;800;900&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
 <!--
   STASH — a sticker board of the things you keep at home.
   Snap a photo of a thing: it turns into a cut-out sticker and gets slapped
@@ -32,8 +32,7 @@
   --paper:#F2F0EA; --dot:#D6D2C8; --ink:#1C1B19; --soft:#8B877E; --accent:#FF7A1A; --glow:#FFE7A3;
   --s:150px;   /* sticker size on the board (set from KNOBS by the script) */
   --sans:"Figtree", ui-rounded, system-ui, -apple-system, sans-serif;
-  --serif:"Instrument Serif", ui-serif, Georgia, serif;
-  --mono:"DM Mono", ui-monospace, Menlo, monospace;
+    --mono:"DM Mono", ui-monospace, Menlo, monospace;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink)}
@@ -48,7 +47,8 @@ input{font:inherit;color:inherit}
 header{position:fixed;left:0;right:0;top:0;z-index:30;padding:calc(14px + env(safe-area-inset-top)) 22px 10px;
   background:linear-gradient(var(--paper) 70%, rgba(242,240,234,0))}
 .top{display:flex;align-items:flex-end;justify-content:space-between}
-h1{font:400 44px/1 var(--serif);margin:0;letter-spacing:-.01em}
+h1{font:900 40px/1 var(--sans);margin:0 0 0 4px;letter-spacing:-.035em;color:var(--ink);display:inline-block;transform:rotate(-2deg);
+  -webkit-text-stroke:9px #fff;paint-order:stroke fill;filter:drop-shadow(0 1px 1px rgba(0,0,0,.14)) drop-shadow(0 5px 7px rgba(0,0,0,.1))}
 .count{font:500 11px var(--mono);color:var(--soft);letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
 .round{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;
   box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.06);font-size:18px;line-height:1}
@@ -70,19 +70,19 @@ h1{font:400 44px/1 var(--serif);margin:0;letter-spacing:-.01em}
 /* --- the board --- */
 #board{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
 #field{position:relative;width:100%}
-.stk{position:absolute;width:var(--s);height:var(--s);touch-action:none;transform:rotate(var(--r));
-  transition:opacity .35s, filter .35s}
-.stk img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;
-  filter:drop-shadow(0 1px 1px rgba(0,0,0,.18)) drop-shadow(0 6px 8px rgba(0,0,0,.12))}
-.stk .copy{transform:translate(var(--dx),var(--dy)) rotate(var(--dr));filter:drop-shadow(0 1px 1px rgba(0,0,0,.16)) brightness(.97)}
+.stk{position:absolute;width:var(--s);height:var(--s);touch-action:pan-y;transform:rotate(var(--r));
+  -webkit-touch-callout:none;transition:opacity .35s;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.18)) drop-shadow(0 6px 8px rgba(0,0,0,.12))}   /* one shadow for the whole pile: cheaper on phones */
+.stk img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.stk .copy{transform:translate(var(--dx),var(--dy)) rotate(var(--dr))}
 .stk .qty{position:absolute;right:2%;bottom:6%;background:var(--ink);color:#fff;font:500 12px/1 var(--mono);
   padding:5px 8px;border-radius:999px;transform:rotate(calc(var(--r) * -1 + 4deg));box-shadow:0 2px 6px rgba(0,0,0,.18)}
 .stk.low .qty{background:var(--accent)}
 .stk.empty img{filter:grayscale(1) opacity(.45)}
 .stk.empty .qty{background:#fff;color:var(--soft)}
 .stk.hide{opacity:.1;pointer-events:none}
-.stk.drag{z-index:999!important;transform:rotate(0deg) scale(1.1);transition:transform .18s}
-.stk.drag img.main{filter:drop-shadow(0 2px 2px rgba(0,0,0,.15)) drop-shadow(0 22px 22px rgba(0,0,0,.18))}
+.stk.drag{z-index:999!important;will-change:transform;transition:none;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.15)) drop-shadow(0 22px 22px rgba(0,0,0,.2))}
 .stk.slap{animation:slap .42s cubic-bezier(.2,1.4,.4,1)}
 @keyframes slap{0%{transform:rotate(calc(var(--r) + 9deg)) scale(1.28)}55%{transform:rotate(var(--r)) scale(.93)}100%{transform:rotate(var(--r)) scale(1)}}
 .stk.tidy{transition:left .55s cubic-bezier(.3,1.2,.4,1), top .55s cubic-bezier(.3,1.2,.4,1), transform .55s}
@@ -130,7 +130,7 @@ h1{font:400 44px/1 var(--serif);margin:0;letter-spacing:-.01em}
   margin-top:14px;-webkit-user-select:text;user-select:text}
 .name::placeholder{color:#C9C5BB}
 .line{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;flex-wrap:wrap}
-.spot{border:0;background:#fff;border-radius:999px;padding:9px 14px;font:500 12px var(--mono);width:150px;text-align:center;outline:none;
+.spot{border:0;background:#fff;border-radius:999px;padding:9px 14px;font:500 16px var(--mono);width:150px;text-align:center;outline:none;
   box-shadow:0 1px 2px rgba(0,0,0,.07);-webkit-user-select:text;user-select:text}
 .cats{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:14px;max-width:520px}
 .cats .chip{padding:7px 12px;font-size:11px}
@@ -153,9 +153,21 @@ h1{font:400 44px/1 var(--serif);margin:0;letter-spacing:-.01em}
 .ask p{margin:0 0 18px;font:800 20px/1.25 var(--sans)}
 .ask button{padding:11px 18px;border-radius:999px;font:500 13px var(--mono);margin:0 4px;background:#F2F0EA}
 .ask button.go{background:var(--ink);color:#fff}
-#flyer{position:fixed;z-index:60;pointer-events:none;transition:all .55s cubic-bezier(.5,0,.25,1);object-fit:contain;
+#flyer{position:fixed;z-index:60;pointer-events:none;transform-origin:0 0;will-change:transform;
+  transition:transform .55s cubic-bezier(.5,0,.25,1);object-fit:contain;
   filter:drop-shadow(0 18px 22px rgba(0,0,0,.16))}
 .hidden{display:none!important}
+button{touch-action:manipulation}
+.ask input{display:block;width:100%;margin:0 0 16px;font-size:16px}
+.chip.add{padding-inline:14px;font-weight:700}
+/* categories sheet */
+.catlist{width:min(88vw,380px);display:flex;flex-direction:column;gap:8px}
+.catrow{display:flex;align-items:center;gap:8px;background:#fff;border-radius:18px;padding:6px 6px 6px 18px;box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.catrow .nm{flex:1;text-align:left;font:800 19px var(--sans);padding:10px 0}
+.catrow .nm i{font:500 12px var(--mono);color:var(--soft);font-style:normal;margin-left:8px}
+.catrow .round{width:38px;height:38px;box-shadow:none;background:#F2F0EA;font-size:14px}
+.catadd{justify-content:center;padding:14px;font:500 13px var(--mono);background:none;border:1.5px dashed var(--dot);box-shadow:none}
+@media (prefers-reduced-motion:reduce){.stk.slap,.hero .pop,.hero .bump,.hero::before{animation:none}#flyer{transition:none}}
 </style>
 </head>
 <body>
@@ -173,6 +185,7 @@ h1{font:400 44px/1 var(--serif);margin:0;letter-spacing:-.01em}
   </div>
   <div class="chips" id="chips"></div>
   <div class="menu" id="menu">
+    <button data-act="cats">Categories</button>
     <button data-act="tidy">Tidy up</button>
     <button data-act="backup">Save backup</button>
     <button data-act="restore">Load backup</button>
@@ -212,7 +225,13 @@ h1{font:400 44px/1 var(--serif);margin:0;letter-spacing:-.01em}
   <div class="acts"><button class="round" id="detDelete" aria-label="Delete" style="color:#D2401E">🗑</button></div>
 </div>
 
-<div class="ask" id="ask"><div><p id="askText"></p><button id="askNo">Keep</button><button class="go" id="askYes">Yes</button></div></div>
+<!-- categories sheet: rename, delete, add -->
+<div class="sheet dots" id="catsSheet">
+  <button class="round x" id="catsClose" aria-label="Close">✕</button>
+  <div class="catlist" id="catList"></div>
+</div>
+
+<div class="ask" id="ask"><div><p id="askText"></p><input id="askInput" class="spot" autocomplete="off" enterkeyhint="done"><button id="askNo">Keep</button><button class="go" id="askYes">Yes</button></div></div>
 
 <script>
 /* ============================================================
@@ -227,11 +246,12 @@ const KNOBS = {
   lowAt: 1,                // at this count or below, the badge turns orange
   pileMax: 3,              // how many extra sticker copies show behind a sticker when you have several
   tilt: 9,                 // how much stickers lean, in degrees (0 = all straight)
+  holdToDrag: 200,         // on a phone: how long (ms) to hold a sticker before it lifts; a quick swipe still scrolls
   sound: true,             // little "slap" sound when a sticker lands
   colors: {
     paper: '#F2F0EA', dot: '#D6D2C8', ink: '#1C1B19', soft: '#8B877E', accent: '#FF7A1A', glow: '#FFE7A3'
   },
-  categories: ['Pantry', 'Cleaning', 'Cats', 'Tools', 'Bath', 'Other'],
+  categories: ['Pantry', 'Cleaning', 'Cats', 'Tools', 'Bath', 'Other'],   // starting set; add/rename/delete in ⋯ > Categories
 };
 
 /* sample items shown on first open; "Clear sample items" in the ⋯ menu removes them */
@@ -253,6 +273,11 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 for (const [k, v] of Object.entries(KNOBS.colors)) document.documentElement.style.setProperty('--' + k, v);
 document.title = KNOBS.title; $('#title').textContent = KNOBS.title;
+
+/* your categories, saved in this browser (⋯ > Categories to change them) */
+const CAT_KEY = 'stash-categories';
+let CATS = (() => { try { const c = JSON.parse(localStorage.getItem(CAT_KEY)); if (Array.isArray(c) && c.length) return c; } catch (e) {} return [...KNOBS.categories]; })();
+function saveCats() { try { localStorage.setItem(CAT_KEY, JSON.stringify(CATS)); } catch (e) {} }
 
 let items = [];          // everything you keep: {id, name, cat, qty, spot, img, x, y, r, z, sample}
 let filter = 'All';      // which category chip is on
@@ -463,11 +488,11 @@ function counts() {
   $('#sampleBtn').classList.toggle('hidden', !items.some(it => it.sample));
 }
 function chips() {
-  const used = ['All', ...KNOBS.categories.filter(c => items.some(it => it.cat === c))];
+  const used = ['All', ...CATS.filter(c => items.some(it => it.cat === c))];
   if (!used.includes(filter)) filter = 'All';
   $('#chips').innerHTML = used.map(c => {
     const n = c === 'All' ? items.length : items.filter(it => it.cat === c).length;
-    return `<button class="chip ${c === filter ? 'on' : ''}" data-c="${c}">${c}<i>${n}</i></button>`;
+    return `<button class="chip ${c === filter ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}<i>${n}</i></button>`;
   }).join('');
 }
 $('#chips').addEventListener('click', e => {
@@ -476,13 +501,25 @@ $('#chips').addEventListener('click', e => {
   for (const el of $$('.stk', field)) { const it = get(el.dataset.id); el.classList.toggle('hide', filter !== 'All' && it.cat !== filter); }
 });
 /* a small in-page yes/no box (pop-up alerts don't work everywhere) */
-function ask(text, yes = 'Yes', no = 'Keep') {
+/* give it a value to show a text field; then it answers with the typed text (or false) */
+function ask(text, yes = 'Yes', no = 'Keep', value = null) {
   $('#askText').textContent = text; $('#askYes').textContent = yes; $('#askNo').textContent = no;
+  const inp = $('#askInput'); inp.classList.toggle('hidden', value === null); inp.value = value || '';
   $('#ask').classList.add('open');
+  if (value !== null) setTimeout(() => inp.focus(), 50);
   return new Promise(ok => {
-    $('#askYes').onclick = () => { $('#ask').classList.remove('open'); ok(true); };
-    $('#askNo').onclick = () => { $('#ask').classList.remove('open'); ok(false); };
+    const done = v => { $('#ask').classList.remove('open'); inp.blur(); ok(v); };
+    $('#askYes').onclick = () => done(value === null ? true : (inp.value.trim() || false));
+    $('#askNo').onclick = () => done(false);
+    inp.onkeydown = e => { if (e.key === 'Enter') $('#askYes').click(); };
   });
+}
+async function newCategory() {
+  const name = await ask('New category', 'Add', 'Cancel', '');
+  if (!name) return null;
+  const hit = CATS.find(c => c.toLowerCase() === name.toLowerCase());
+  if (hit) return hit;
+  CATS.push(name); saveCats(); chips(); return name;
 }
 const get = id => items.find(it => it.id === id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -501,34 +538,73 @@ function freeSpot() {
 const tiltNow = () => (Math.random() - 0.5) * 2 * KNOBS.tilt;
 const topZ = () => items.reduce((m, it) => Math.max(m, it.z || 0), 0) + 1;
 
-/* ---------- dragging and tapping stickers ---------- */
-let drag = null;
+/* ---------- dragging and tapping stickers ----------
+   Mouse: press and move to drag.  Finger: hold a moment and the sticker lifts,
+   so a quick swipe still scrolls the board. While dragging, only "transform"
+   changes (smooth on phones); the real position is saved when you let go.
+   Drag near the top or bottom edge and the board scrolls with you. */
+let drag = null, raf = 0;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 field.addEventListener('pointerdown', e => {
-  const el = e.target.closest('.stk'); if (!el) return;
+  const el = e.target.closest('.stk'); if (!el || drag) return;
   const it = get(el.dataset.id);
-  drag = { el, it, sx: e.clientX, sy: e.clientY, ox: it.x * innerWidth, oy: it.y, moved: false, id: e.pointerId };
-  el.setPointerCapture(e.pointerId);
+  drag = { el, it, id: e.pointerId, touch: e.pointerType !== 'mouse', on: false,
+    sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, px: e.clientX, st: board.scrollTop, tilt: it.r, timer: 0 };
+  if (drag.touch) drag.timer = setTimeout(pickUp, KNOBS.holdToDrag);
 });
+function pickUp() {
+  if (!drag || drag.on) return;
+  drag.on = true;
+  try { drag.el.setPointerCapture(drag.id); } catch (e) {}
+  drag.el.classList.add('drag');
+  if (navigator.vibrate) navigator.vibrate(8);
+  raf = requestAnimationFrame(frame);
+}
+function frame() {                                   // runs every screen frame while a sticker is held
+  if (!drag || !drag.on) return;
+  // board scrolls when you hold a sticker near the top or bottom edge
+  const edge = 90; let v = 0;
+  if (drag.cy < edge + 40) v = -(edge + 40 - drag.cy) / 5;
+  else if (drag.cy > innerHeight - edge) v = (drag.cy - innerHeight + edge) / 5;
+  if (v) {
+    const need = board.scrollTop + innerHeight + S;
+    if (parseFloat(field.style.height) < need) field.style.height = need + 'px';
+    board.scrollTop += v;
+  }
+  // lean into the direction you move, then settle
+  const lean = clamp((drag.cx - drag.px) * 1.4, -16, 16); drag.px = drag.cx;
+  drag.tilt += (lean - drag.tilt) * 0.2;
+  const dx = drag.cx - drag.sx, dy = drag.cy - drag.sy + (board.scrollTop - drag.st);
+  drag.el.style.transform = `translate3d(${dx}px,${dy}px,0) rotate(${drag.tilt.toFixed(2)}deg) scale(1.1)`;
+  raf = requestAnimationFrame(frame);
+}
 field.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
-  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-  if (!drag.moved && Math.hypot(dx, dy) < 7) return;
-  if (!drag.moved) { drag.moved = true; drag.el.classList.add('drag'); }
-  drag.el.style.left = (drag.ox + dx - S / 2) + 'px';
-  drag.el.style.top = (drag.oy + dy - S / 2) + 'px';
+  drag.cx = e.clientX; drag.cy = e.clientY;
+  if (drag.on) return;
+  const moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+  if (drag.touch) { if (moved > 10) { clearTimeout(drag.timer); drag = null; } }   // it's a scroll, not a drag
+  else if (moved > 6) pickUp();
 });
-const endDrag = e => {
+// while a sticker is lifted, stop the page from scrolling under your finger
+field.addEventListener('touchmove', e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
+field.addEventListener('contextmenu', e => { if (e.target.closest('.stk')) e.preventDefault(); });
+function endDrag(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  const { el, it, moved } = drag; drag = null;
-  if (!moved) { openDetail(it.id); return; }
-  const r = el.getBoundingClientRect(), br = field.getBoundingClientRect();
-  it.x = Math.min(0.97, Math.max(0.03, (r.left + r.width / 2 - br.left) / innerWidth));
-  it.y = Math.max(HEAD(), r.top + r.height / 2 - br.top);
+  const d = drag; drag = null; clearTimeout(d.timer); cancelAnimationFrame(raf); raf = 0;
+  if (!d.on) {                                       // a tap: open the sticker
+    if (e.type === 'pointerup' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 10) openDetail(d.it.id);
+    return;
+  }
+  const it = d.it, el = d.el;
+  const dx = d.cx - d.sx, dy = d.cy - d.sy + (board.scrollTop - d.st);
+  it.x = clamp((it.x * innerWidth + dx) / innerWidth, 0.03, 0.97);
+  it.y = Math.max(HEAD(), it.y + dy);
   it.r = tiltNow(); it.z = topZ();
-  el.classList.remove('drag'); place(el, it);
+  el.classList.remove('drag'); el.style.transform = ''; place(el, it);
   el.classList.remove('slap'); void el.offsetWidth; el.classList.add('slap');
   slapSound(); DB.put(it); fieldHeight();
-};
+}
 field.addEventListener('pointerup', endDrag);
 field.addEventListener('pointercancel', endDrag);
 
@@ -548,7 +624,7 @@ photo.onchange = async () => {
     it.img = st.img; await DB.put(it); render(); openDetail(it.id); URL.revokeObjectURL(url); return;
   }
   const fresh = !draft;
-  draft = Object.assign(draft || { qty: 1, cat: filter !== 'All' ? filter : KNOBS.categories[0] }, { raw, cut: true });
+  draft = Object.assign(draft || { qty: 1, cat: filter !== 'All' ? filter : CATS[0] }, { raw, cut: true });
   openAdd(fresh);
   $('#addHero').innerHTML = `<img class="raw" src="${url}" alt="">`;
   await new Promise(r => setTimeout(r, 60));          // let the screen show the photo first
@@ -564,9 +640,13 @@ async function rebuildDraft() {
   slapSound(true);
 }
 function catChips(box, current, onPick) {
-  box.innerHTML = KNOBS.categories.map(c => `<button class="chip ${c === current ? 'on' : ''}" data-c="${c}">${c}</button>`).join('');
-  box.onclick = e => { const b = e.target.closest('.chip'); if (!b) return;
-    $$('.chip', box).forEach(x => x.classList.toggle('on', x === b)); onPick(b.dataset.c); };
+  box.innerHTML = CATS.map(c => `<button class="chip ${c === current ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('') +
+    `<button class="chip add" data-new aria-label="New category">+</button>`;
+  box.onclick = async e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    if (b.hasAttribute('data-new')) { const c = await newCategory(); if (c) { catChips(box, c, onPick); onPick(c); } return; }
+    $$('.chip', box).forEach(x => x.classList.toggle('on', x === b)); onPick(b.dataset.c);
+  };
 }
 function openAdd(fresh) {
   $('#add').classList.add('open');
@@ -592,14 +672,13 @@ $('#addOk').onclick = async () => {
   // keep the new spot on screen, then fly the sticker down to it
   board.scrollTop = Math.max(0, it.y - innerHeight / 2);
   el.style.visibility = 'hidden';
-  const fly = document.createElement('img'); fly.id = 'flyer'; fly.src = it.img;
-  Object.assign(fly.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
-  document.body.appendChild(fly);
   $('#add').classList.remove('open');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const to = el.getBoundingClientRect();
-    Object.assign(fly.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' });
-  }));
+  const to = el.getBoundingClientRect();
+  const fly = document.createElement('img'); fly.id = 'flyer'; fly.src = it.img;
+  Object.assign(fly.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px',
+    transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})` });
+  document.body.appendChild(fly);
+  requestAnimationFrame(() => requestAnimationFrame(() => { fly.style.transform = 'none'; }));
   setTimeout(() => { fly.remove(); el.style.visibility = ''; el.classList.add('slap'); slapSound(); }, 560);
 };
 $('#addName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
@@ -648,6 +727,7 @@ $('#menuBtn').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle(
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').classList.remove('open'); });
 $('#menu').onclick = async e => {
   const act = e.target.dataset.act; if (!act) return; $('#menu').classList.remove('open');
+  if (act === 'cats') openCats();
   if (act === 'tidy') tidy();
   if (act === 'backup') {
     const json = JSON.stringify({ app: 'stash', items });
@@ -668,12 +748,43 @@ $('#backupFile').onchange = async e => {
     const data = JSON.parse(await f.text());
     if (!Array.isArray(data.items)) throw 0;
     if (!(await ask(`Replace your board with ${data.items.length} things from the backup?`, 'Replace'))) return;
-    await DB.clear(); items = data.items; for (const it of items) await DB.put(it); render();
+    await DB.clear(); items = data.items; for (const it of items) await DB.put(it);
+    for (const it of items) if (it.cat && !CATS.includes(it.cat)) CATS.push(it.cat); saveCats(); render();
   } catch (err) { ask('That file is not a Stash backup.', 'OK', 'Close'); }
 };
+/* ---------- categories sheet: tap a name to rename, ✕ to delete ---------- */
+function openCats() { renderCats(); $('#catsSheet').classList.add('open'); }
+function renderCats() {
+  $('#catList').innerHTML = CATS.map((c, i) => `<div class="catrow"><button class="nm" data-i="${i}">${esc(c)}<i>${items.filter(it => it.cat === c).length}</i></button>` +
+    `<button class="round" data-del="${i}" aria-label="Delete ${esc(c)}">✕</button></div>`).join('') +
+    `<button class="catrow catadd" id="catNew">+ New</button>`;
+}
+$('#catsClose').onclick = () => { $('#catsSheet').classList.remove('open'); render(); };
+$('#catList').onclick = async e => {
+  if (e.target.closest('#catNew')) { await newCategory(); renderCats(); return; }
+  const ren = e.target.closest('[data-i]'), del = e.target.closest('[data-del]');
+  if (ren) {
+    const old = CATS[+ren.dataset.i], name = await ask('Rename', 'Save', 'Cancel', old);
+    if (!name || name === old) return;
+    if (CATS.some(c => c.toLowerCase() === name.toLowerCase() && c !== old)) { await ask(`${name} already exists.`, 'OK', 'Close'); return; }
+    CATS[+ren.dataset.i] = name; saveCats();
+    for (const it of items.filter(it => it.cat === old)) { it.cat = name; await DB.put(it); }
+    if (filter === old) filter = name;
+  }
+  if (del) {
+    const c = CATS[+del.dataset.del], n = items.filter(it => it.cat === c).length;
+    if (CATS.length === 1) { await ask('Keep at least one category.', 'OK', 'Close'); return; }
+    const into = CATS.includes('Other') && c !== 'Other' ? 'Other' : CATS.find(x => x !== c);
+    if (!(await ask(n ? `Delete ${c}? Its ${n} things move to ${into}.` : `Delete ${c}?`, 'Delete'))) return;
+    CATS = CATS.filter(x => x !== c); saveCats();
+    for (const it of items.filter(it => it.cat === c)) { it.cat = into; await DB.put(it); }
+  }
+  renderCats(); chips();
+};
+
 /* Tidy up: line stickers up in rows, grouped by category */
 function tidy() {
-  const order = [...items].sort((a, b) => KNOBS.categories.indexOf(a.cat) - KNOBS.categories.indexOf(b.cat) || a.name.localeCompare(b.name));
+  const order = [...items].sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat) || a.name.localeCompare(b.name));
   const step = S * 0.9, cols = Math.max(1, Math.floor((innerWidth - 24) / step)), left = (innerWidth - cols * step) / 2 + step / 2;
   let i = 0, y = HEAD() + S * 0.55, lastCat = null;
   for (const it of order) {
@@ -712,6 +823,7 @@ addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field))
     }
   }
   items.sort((a, b) => (a.z || 0) - (b.z || 0));
+  for (const it of items) if (it.cat && !CATS.includes(it.cat)) { CATS.push(it.cat); saveCats(); }
   chips();
   for (const it of items) if (it.y < HEAD() + S * 0.45) { it.y = HEAD() + S * 0.45; DB.put(it); }   // nudge any sticker hiding under the header
   render();
