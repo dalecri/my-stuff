@@ -425,7 +425,7 @@ function sizeUp() {
   S = Math.round(Math.min(KNOBS.stickerSize, innerWidth / 2.5));
   document.documentElement.style.setProperty('--s', S + 'px');
 }
-const HEAD = () => $('header').offsetHeight + 10;
+const HEAD = () => Math.max($('header').offsetHeight, 132) + 14;   // keep stickers below the title and chips
 function fieldHeight() {
   const low = items.reduce((m, it) => Math.max(m, it.y + S / 2), 0);
   field.style.height = Math.max(innerHeight, low + 150) + 'px';
@@ -489,12 +489,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 /* find an empty spot on the board for a new sticker */
 function freeSpot() {
-  const top = HEAD() + S * 0.55, step = S * 0.82, cols = Math.max(1, Math.floor((innerWidth - 20) / step));
+  const top = HEAD() + S * 0.5, step = S * 0.96, cols = Math.max(1, Math.floor((innerWidth - 20) / step));
   for (let row = 0; row < 200; row++) for (let c = 0; c < cols; c++) {
     const x = (20 + step / 2 + c * step + (row % 2 ? step * 0.25 : 0)) / innerWidth;
     const y = top + row * step;
     if (x * innerWidth + S / 2 > innerWidth) continue;
-    if (items.every(it => Math.hypot((it.x - x) * innerWidth, it.y - y) > S * 0.78)) return { x, y };
+    if (items.every(it => Math.hypot((it.x - x) * innerWidth, it.y - y) > S * 0.9)) return { x, y };
   }
   return { x: 0.5, y: HEAD() + 100 };
 }
@@ -712,6 +712,8 @@ addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field))
     }
   }
   items.sort((a, b) => (a.z || 0) - (b.z || 0));
+  chips();
+  for (const it of items) if (it.y < HEAD() + S * 0.45) { it.y = HEAD() + S * 0.45; DB.put(it); }   // nudge any sticker hiding under the header
   render();
   $$('.stk', field).forEach((el, i) => setTimeout(() => { el.classList.add('slap'); }, 60 * i));
 })();
