@@ -804,7 +804,7 @@ function tidy(quiet) {
   const step = S * 0.9, cols = Math.max(1, Math.floor((innerWidth - 24) / step)), left = (innerWidth - cols * step) / 2 + step / 2;
   let i = 0, y = HEAD() + S * 0.55, lastCat = null;
   for (const it of order) {
-    if (lastCat !== null && it.cat !== lastCat) { if (i % cols) { i = 0; y += step; } y += S * 0.15; }
+    // one category after another, filling each row (no gaps between groups)
     if (i === cols) { i = 0; y += step; }
     it.x = (left + i * step) / innerWidth; it.y = y; it.r = tiltNow() * 0.4; lastCat = it.cat; i++;
   }
