@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Stash</title>
+<meta name="claude:search" content="A home inventory keeper where every thing you keep is a cut-out sticker on a dotted board. Snap a photo and it turns into a white-bordered sticker that slaps onto the board; tap one to see and change how many you have, with a pile of sticker copies showing the count. Drag stickers around, filter by category and tidy them into rows. Like a sticker book, pantry tracker or household stock list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;800;900&family=DM+Mono:wght@500&family=Instrument+Serif&display=swap" rel="stylesheet">
+<!--
+  STASH — a sticker board of the things you keep at home.
+  Snap a photo of a thing: it turns into a cut-out sticker and gets slapped
+  onto the board. Tap a sticker to see how many you have and change it.
+  Drag stickers around to arrange your board.
+
+  One file, nothing to install. Everything stays in this browser (IndexedDB),
+  so use the ⋯ menu > "Save backup" now and then.
+
+  How it's laid out, top to bottom:
+    1. CSS          how it looks (colours come from KNOBS)
+    2. HTML         header, board, add sheet, detail sheet
+    3. KNOBS        the things you'll most want to change   <-- start here
+    4. JavaScript   stickers, the board, saving, adding
+-->
+<style>
+/* ============================================================
+   1. CSS
+   ============================================================ */
+:root{
+  --paper:#F2F0EA; --dot:#D6D2C8; --ink:#1C1B19; --soft:#8B877E; --accent:#FF7A1A; --glow:#FFE7A3;
+  --s:150px;   /* sticker size on the board (set from KNOBS by the script) */
+  --sans:"Figtree", ui-rounded, system-ui, -apple-system, sans-serif;
+  --serif:"Instrument Serif", ui-serif, Georgia, serif;
+  --mono:"DM Mono", ui-monospace, Menlo, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink)}
+body{font-family:var(--sans);overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;
+  -webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;color:inherit}
+.dots{background-color:var(--paper);
+  background-image:radial-gradient(var(--dot) 1.2px, transparent 1.4px);background-size:18px 18px}
+
+/* --- header --- */
+header{position:fixed;left:0;right:0;top:0;z-index:30;padding:calc(14px + env(safe-area-inset-top)) 22px 10px;
+  background:linear-gradient(var(--paper) 70%, rgba(242,240,234,0))}
+.top{display:flex;align-items:flex-end;justify-content:space-between}
+h1{font:400 44px/1 var(--serif);margin:0;letter-spacing:-.01em}
+.count{font:500 11px var(--mono);color:var(--soft);letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
+.round{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;
+  box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.06);font-size:18px;line-height:1}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:14px -22px 0;padding:0 22px 4px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:8px 14px;border-radius:999px;background:#fff;font:500 12px var(--mono);
+  letter-spacing:.04em;box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.chip i{font-style:normal;opacity:.45;margin-left:6px}
+.chip.on{background:var(--ink);color:var(--paper)}
+
+/* --- menu --- */
+.menu{position:absolute;right:22px;top:calc(62px + env(safe-area-inset-top));background:#fff;border-radius:16px;padding:6px;
+  display:none;min-width:200px;box-shadow:0 10px 40px rgba(0,0,0,.14)}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;padding:11px 12px;border-radius:10px;font:500 13px var(--mono)}
+.menu button:active,.menu button:hover{background:#F2F0EA}
+.menu .danger{color:#D2401E}
+
+/* --- the board --- */
+#board{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+#field{position:relative;width:100%}
+.stk{position:absolute;width:var(--s);height:var(--s);touch-action:none;transform:rotate(var(--r));
+  transition:opacity .35s, filter .35s}
+.stk img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.18)) drop-shadow(0 6px 8px rgba(0,0,0,.12))}
+.stk .copy{transform:translate(var(--dx),var(--dy)) rotate(var(--dr));filter:drop-shadow(0 1px 1px rgba(0,0,0,.16)) brightness(.97)}
+.stk .qty{position:absolute;right:2%;bottom:6%;background:var(--ink);color:#fff;font:500 12px/1 var(--mono);
+  padding:5px 8px;border-radius:999px;transform:rotate(calc(var(--r) * -1 + 4deg));box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.stk.low .qty{background:var(--accent)}
+.stk.empty img{filter:grayscale(1) opacity(.45)}
+.stk.empty .qty{background:#fff;color:var(--soft)}
+.stk.hide{opacity:.1;pointer-events:none}
+.stk.drag{z-index:999!important;transform:rotate(0deg) scale(1.1);transition:transform .18s}
+.stk.drag img.main{filter:drop-shadow(0 2px 2px rgba(0,0,0,.15)) drop-shadow(0 22px 22px rgba(0,0,0,.18))}
+.stk.slap{animation:slap .42s cubic-bezier(.2,1.4,.4,1)}
+@keyframes slap{0%{transform:rotate(calc(var(--r) + 9deg)) scale(1.28)}55%{transform:rotate(var(--r)) scale(.93)}100%{transform:rotate(var(--r)) scale(1)}}
+.stk.tidy{transition:left .55s cubic-bezier(.3,1.2,.4,1), top .55s cubic-bezier(.3,1.2,.4,1), transform .55s}
+
+/* empty board: googly eyes */
+#eyes{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);display:none;gap:6px}
+#eyes.on{display:flex}
+.eye{width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1);position:relative}
+.eye b{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--ink);left:12px;top:12px;transition:transform .08s}
+
+/* --- the shutter (add) button --- */
+#shutter{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;
+  width:74px;height:74px;border-radius:50%;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.14);display:grid;place-items:center}
+#shutter span{width:52px;height:52px;border-radius:50%;
+  background:conic-gradient(#FFD36E,#FF9E7A,#E58BD6,#9AA8FF,#7FD8D0,#B8E07A,#FFD36E);
+  -webkit-mask:radial-gradient(circle,transparent 13px,#000 14px);mask:radial-gradient(circle,transparent 13px,#000 14px);
+  transition:transform .5s cubic-bezier(.3,1.4,.4,1)}
+#shutter:active span{transform:rotate(120deg) scale(.92)}
+
+/* --- sheets (add + detail) --- */
+.sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
+  padding:calc(20px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));overflow-y:auto}
+.sheet.open{display:flex;animation:fade .25s both}
+@keyframes fade{from{opacity:0}}
+.sheet .x{position:absolute;left:20px;top:calc(18px + env(safe-area-inset-top))}
+.sheet .more{position:absolute;right:20px;top:calc(18px + env(safe-area-inset-top))}
+.hero{position:relative;width:min(72vw,340px);height:min(72vw,340px);display:grid;place-items:center;flex:0 0 auto}
+.hero::before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(var(--glow),rgba(255,231,163,0) 68%);
+  animation:breathe 2.6s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.08);opacity:.75}}
+.hero img{position:relative;max-width:86%;max-height:86%;object-fit:contain;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.15)) drop-shadow(0 18px 22px rgba(0,0,0,.16))}
+.hero .raw{border-radius:18px;opacity:.5;filter:blur(1px)}
+.hero .pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{0%{transform:scale(.55) rotate(-14deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(-3deg)}}
+.hero .pile{position:absolute;inset:0;display:grid;place-items:center}
+.hero .pile img{position:absolute;transform:translate(var(--dx),var(--dy)) rotate(var(--dr)) scale(.98)}
+.hero .main{transform:rotate(-3deg)}
+.hero .bump{animation:bump .35s cubic-bezier(.2,1.5,.4,1)}
+@keyframes bump{0%{transform:rotate(-3deg) scale(1.16)}100%{transform:rotate(-3deg) scale(1)}}
+.scissors{position:absolute;right:4%;bottom:6%;z-index:2}
+.scissors.off{opacity:.4}
+
+.name{border:0;background:none;outline:none;text-align:center;font:900 34px/1.1 var(--sans);letter-spacing:-.02em;width:100%;max-width:520px;
+  margin-top:14px;-webkit-user-select:text;user-select:text}
+.name::placeholder{color:#C9C5BB}
+.line{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.spot{border:0;background:#fff;border-radius:999px;padding:9px 14px;font:500 12px var(--mono);width:150px;text-align:center;outline:none;
+  box-shadow:0 1px 2px rgba(0,0,0,.07);-webkit-user-select:text;user-select:text}
+.cats{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:14px;max-width:520px}
+.cats .chip{padding:7px 12px;font-size:11px}
+
+.stepper{display:flex;align-items:center;gap:22px;margin-top:18px}
+.stepper .round{width:54px;height:54px;font-size:26px}
+.num{font:500 46px/1 var(--mono);min-width:74px;text-align:center}
+.sheet .stepper.small{gap:14px;margin-top:14px}
+.stepper.small .round{width:40px;height:40px;font-size:20px}
+.stepper.small .num{font-size:26px;min-width:44px}
+
+.acts{display:flex;gap:26px;align-items:center;margin-top:24px}
+.acts .round{width:56px;height:56px;font-size:22px}
+.acts .ok{width:70px;height:70px;background:#fff;color:var(--accent);font-size:30px;font-weight:800}
+.meta{font:500 12px var(--mono);color:var(--soft);margin-top:8px;letter-spacing:.04em;text-transform:uppercase}
+
+.ask{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:rgba(28,27,25,.28)}
+.ask.open{display:grid}
+.ask div{background:#fff;border-radius:22px;padding:22px;width:min(86vw,320px);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.ask p{margin:0 0 18px;font:800 20px/1.25 var(--sans)}
+.ask button{padding:11px 18px;border-radius:999px;font:500 13px var(--mono);margin:0 4px;background:#F2F0EA}
+.ask button.go{background:var(--ink);color:#fff}
+#flyer{position:fixed;z-index:60;pointer-events:none;transition:all .55s cubic-bezier(.5,0,.25,1);object-fit:contain;
+  filter:drop-shadow(0 18px 22px rgba(0,0,0,.16))}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     2. HTML
+     ============================================================ -->
+<div id="board" class="dots"><div id="field"></div></div>
+<div id="eyes"><div class="eye"><b></b></div><div class="eye"><b></b></div></div>
+
+<header>
+  <div class="top">
+    <div><h1 id="title">Stash</h1><div class="count" id="count"></div></div>
+    <button class="round" id="menuBtn" aria-label="Menu">⋯</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="menu" id="menu">
+    <button data-act="tidy">Tidy up</button>
+    <button data-act="backup">Save backup</button>
+    <button data-act="restore">Load backup</button>
+    <button data-act="samples" id="sampleBtn">Clear sample items</button>
+    <button data-act="wipe" class="danger">Clear everything</button>
+  </div>
+</header>
+
+<button id="shutter" aria-label="Add a thing"><span></span></button>
+<input type="file" id="photo" accept="image/*" hidden>
+<input type="file" id="backupFile" accept="application/json,.json" hidden>
+
+<!-- add sheet: the new sticker, its name and count -->
+<div class="sheet dots" id="add">
+  <div class="hero" id="addHero"></div>
+  <input class="name" id="addName" placeholder="name" autocomplete="off" enterkeyhint="done">
+  <div class="cats" id="addCats"></div>
+  <div class="line"><input class="spot" id="addSpot" placeholder="where" autocomplete="off"></div>
+  <div class="stepper small"><button class="round" data-n="-1">−</button><div class="num" id="addQty">1</div><button class="round" data-n="1">+</button></div>
+  <div class="acts">
+    <button class="round" id="addRetake" aria-label="Retake">↻</button>
+    <button class="round ok" id="addOk" aria-label="Keep">✓</button>
+    <button class="round" id="addCancel" aria-label="Cancel">✕</button>
+  </div>
+</div>
+
+<!-- detail sheet: tap a sticker -->
+<div class="sheet dots" id="detail">
+  <button class="round x" id="detClose" aria-label="Close">✕</button>
+  <button class="round more" id="detPhoto" aria-label="New photo">↻</button>
+  <div class="hero" id="detHero"></div>
+  <input class="name" id="detName" autocomplete="off" enterkeyhint="done">
+  <div class="meta" id="detMeta"></div>
+  <div class="stepper"><button class="round" data-n="-1">−</button><div class="num" id="detQty">0</div><button class="round" data-n="1">+</button></div>
+  <div class="cats" id="detCats"></div>
+  <div class="line"><input class="spot" id="detSpot" placeholder="where" autocomplete="off"></div>
+  <div class="acts"><button class="round" id="detDelete" aria-label="Delete" style="color:#D2401E">🗑</button></div>
+</div>
+
+<div class="ask" id="ask"><div><p id="askText"></p><button id="askNo">Keep</button><button class="go" id="askYes">Yes</button></div></div>
+
+<script>
+/* ============================================================
+   3. KNOBS — change these freely
+   ============================================================ */
+const KNOBS = {
+  title: 'Stash',
+  stickerSize: 150,        // sticker size on the board, in pixels (shrinks on small screens)
+  outline: 0.04,           // white sticker border, as a share of the sticker's size
+  cutTolerance: 46,        // how different from the background a colour must be to count as "the thing" (20 strict … 80 loose)
+  photoSize: 640,          // photos are shrunk to this many pixels before cutting (smaller = lighter storage)
+  lowAt: 1,                // at this count or below, the badge turns orange
+  pileMax: 3,              // how many extra sticker copies show behind a sticker when you have several
+  tilt: 9,                 // how much stickers lean, in degrees (0 = all straight)
+  sound: true,             // little "slap" sound when a sticker lands
+  colors: {
+    paper: '#F2F0EA', dot: '#D6D2C8', ink: '#1C1B19', soft: '#8B877E', accent: '#FF7A1A', glow: '#FFE7A3'
+  },
+  categories: ['Pantry', 'Cleaning', 'Cats', 'Tools', 'Bath', 'Other'],
+};
+
+/* sample items shown on first open; "Clear sample items" in the ⋯ menu removes them */
+const SAMPLES = [
+  { name: 'Coffee beans', cat: 'Pantry',   qty: 2,  spot: 'Kitchen shelf', art: 'coffee' },
+  { name: 'Cat food',     cat: 'Cats',     qty: 12, spot: 'Downstairs',    art: 'can' },
+  { name: 'AA batteries', cat: 'Tools',    qty: 8,  spot: 'Junk drawer',   art: 'battery' },
+  { name: 'Light bulbs',  cat: 'Tools',    qty: 1,  spot: 'Basement',      art: 'bulb' },
+  { name: 'Paper towels', cat: 'Cleaning', qty: 3,  spot: 'Pantry',        art: 'towel' },
+  { name: 'Dish soap',    cat: 'Cleaning', qty: 0,  spot: 'Under sink',    art: 'soap' },
+  { name: 'Candles',      cat: 'Other',    qty: 4,  spot: 'Living room',   art: 'candle' },
+  { name: 'Duct tape',    cat: 'Tools',    qty: 1,  spot: 'Garage',        art: 'tape' },
+];
+
+/* ============================================================
+   4. JAVASCRIPT
+   ============================================================ */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+for (const [k, v] of Object.entries(KNOBS.colors)) document.documentElement.style.setProperty('--' + k, v);
+document.title = KNOBS.title; $('#title').textContent = KNOBS.title;
+
+let items = [];          // everything you keep: {id, name, cat, qty, spot, img, x, y, r, z, sample}
+let filter = 'All';      // which category chip is on
+let S = KNOBS.stickerSize;
+
+/* ---------- saving: IndexedDB (holds photos far better than localStorage) ---------- */
+const DB = {
+  db: null,
+  open() {
+    return new Promise((ok, no) => {
+      const req = indexedDB.open('stash', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('items', { keyPath: 'id' });
+      req.onsuccess = () => { this.db = req.result; ok(); };
+      req.onerror = () => no(req.error);
+    });
+  },
+  run(mode, fn) {
+    return new Promise((ok, no) => {
+      const tx = this.db.transaction('items', mode); const st = tx.objectStore('items');
+      const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error);
+    });
+  },
+  all() { return this.run('readonly', st => st.getAll()); },
+  put(it) { return this.run('readwrite', st => st.put(it)); },
+  del(id) { return this.run('readwrite', st => st.delete(id)); },
+  clear() { return this.run('readwrite', st => st.clear()); },
+};
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const rnd = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+/* ---------- making a sticker from a picture ----------
+   1. shrink the photo
+   2. guess the background colour from the photo's edges
+   3. flood-fill that background away from the edges, keep the thing in the middle
+   4. if that fails (busy background), use a rounded photo tile instead
+   5. add the thick white sticker border                                   */
+function loadImage(src) {
+  return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+}
+function shrink(img, max) {
+  const k = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round((img.naturalWidth || img.width) * k); c.height = Math.round((img.naturalHeight || img.height) * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+function cutOut(src) {
+  const w = src.width, h = src.height, ctx = src.getContext('2d', { willReadFrequently: true });
+  const im = ctx.getImageData(0, 0, w, h), d = im.data, N = w * h;
+  // background colour = the middle value of all edge pixels
+  const edge = [];
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+  const med = ch => { const a = edge.map(p => d[p * 4 + ch]).sort((m, n) => m - n); return a[a.length >> 1]; };
+  const bg = [med(0), med(1), med(2)], T = KNOBS.cutTolerance, T2 = T * T;
+  const far = p => { const i = p * 4, r = d[i] - bg[0], g = d[i + 1] - bg[1], b = d[i + 2] - bg[2]; return r * r + g * g + b * b > T2; };
+  if (edge.filter(p => !far(p)).length / edge.length < 0.55) return null;    // background too busy to cut
+  // flood the background in from the edges
+  const bgMask = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+  for (const p of edge) if (!bgMask[p] && !far(p)) { bgMask[p] = 1; q[qt++] = p; }
+  while (qh < qt) {
+    const p = q[qh++], x = p % w;
+    const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w];
+    for (const n of nb) if (n >= 0 && n < N && !bgMask[n] && !far(n)) { bgMask[n] = 1; q[qt++] = n; }
+  }
+  // keep the biggest piece (and any piece at least a fifth its size); drop specks
+  const lab = new Int32Array(N); const sizes = [0]; let L = 0;
+  for (let s = 0; s < N; s++) {
+    if (bgMask[s] || lab[s]) continue;
+    L++; let size = 0; qh = qt = 0; q[qt++] = s; lab[s] = L;
+    while (qh < qt) {
+      const p = q[qh++], x = p % w; size++;
+      const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w];
+      for (const n of nb) if (n >= 0 && n < N && !bgMask[n] && !lab[n]) { lab[n] = L; q[qt++] = n; }
+    }
+    sizes.push(size);
+  }
+  const big = Math.max(0, ...sizes), keep = sizes.map(z => z >= big * 0.2);
+  let fg = 0, x0 = w, y0 = h, x1 = 0, y1 = 0;
+  const alpha = new Uint8Array(N);
+  for (let p = 0; p < N; p++) if (lab[p] && keep[lab[p]]) {
+    alpha[p] = 255; fg++; const x = p % w, y = (p / w) | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (fg / N < 0.04 || fg / N > 0.95) return null;                         // cut found nothing useful
+  // soften the cut edge a touch, then crop to the thing
+  for (let p = 0; p < N; p++) {
+    const x = p % w; let s = 0, c = 0;
+    for (const n of [p, x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (n >= 0 && n < N) { s += alpha[n]; c++; }
+    d[p * 4 + 3] = s / c;
+  }
+  ctx.putImageData(im, 0, 0);
+  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext('2d').drawImage(src, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+function tile(src) {                                     // fallback: rounded photo tile
+  const w = src.width, h = src.height, k = Math.min(w, h * 1.3), j = Math.min(h, w * 1.3);
+  const c = document.createElement('canvas'); c.width = k; c.height = j;
+  const x = c.getContext('2d'), r = Math.min(k, j) * 0.16;
+  x.beginPath(); x.moveTo(r, 0); x.arcTo(k, 0, k, j, r); x.arcTo(k, j, 0, j, r); x.arcTo(0, j, 0, 0, r); x.arcTo(0, 0, k, 0, r); x.closePath();
+  x.clip(); x.drawImage(src, (w - k) / 2, (h - j) / 2, k, j, 0, 0, k, j);
+  return c;
+}
+function addBorder(src) {                                // the white die-cut border
+  const R = Math.max(6, Math.round(Math.max(src.width, src.height) * KNOBS.outline)), P = R + 4;
+  const c = document.createElement('canvas'); c.width = src.width + P * 2; c.height = src.height + P * 2;
+  const x = c.getContext('2d');
+  const sil = (color) => {
+    const s = document.createElement('canvas'); s.width = src.width; s.height = src.height;
+    const sx = s.getContext('2d'); sx.drawImage(src, 0, 0); sx.globalCompositeOperation = 'source-in';
+    sx.fillStyle = color; sx.fillRect(0, 0, s.width, s.height); return s;
+  };
+  const ring = (img, rad) => { for (let a = 0; a < 32; a++) { const t = a / 32 * Math.PI * 2;
+    for (const f of [1, .6, .3]) x.drawImage(img, P + Math.cos(t) * rad * f, P + Math.sin(t) * rad * f); } };
+  ring(sil('rgba(0,0,0,.10)'), R + 1.2);                 // faint edge so white shows on white
+  ring(sil('#ffffff'), R);
+  x.drawImage(src, P, P);
+  return c.toDataURL('image/png');
+}
+async function makeSticker(img, cut = true) {
+  const base = shrink(img, KNOBS.photoSize);
+  const cutC = cut ? cutOut(base) : null;          // null when cutting was off or didn't work
+  return { img: addBorder(cutC || tile(base)), cut: !!cutC };
+}
+
+/* ---------- sample art (simple drawings, so the board isn't empty) ---------- */
+const ART = {
+  coffee: `<path d="M56 46h88l8 130q-52 12-104 0z" fill="#B98B5B"/><path d="M52 30h96v20H52z" fill="#9C7246"/><path d="M124 46h20l8 130q-10 2-22 4z" fill="#000" opacity=".12"/><rect x="72" y="86" width="56" height="58" rx="8" fill="#F5ECDD"/><ellipse cx="100" cy="115" rx="13" ry="18" fill="#5B3A21" transform="rotate(-20 100 115)"/><path d="M95 100q12 15 1 31" stroke="#F5ECDD" stroke-width="3" fill="none"/>`,
+  can: `<rect x="48" y="62" width="104" height="96" rx="6" fill="#E8704F"/><ellipse cx="100" cy="158" rx="52" ry="14" fill="#C95A3D"/><ellipse cx="100" cy="62" rx="52" ry="14" fill="#CBD1D6"/><ellipse cx="100" cy="62" rx="42" ry="10" fill="#AEB6BD"/><rect x="48" y="96" width="104" height="34" fill="#FFF4E6"/><path d="M78 113q14-12 32 0q-18 12-32 0zm32 0l12-8v16z" fill="#2E6F8E"/>`,
+  battery: `<g transform="rotate(-12 100 100)"><rect x="58" y="42" width="38" height="120" rx="9" fill="#202020"/><rect x="58" y="42" width="38" height="44" rx="9" fill="#E3A82B"/><rect x="69" y="34" width="16" height="10" rx="3" fill="#BDBDBD"/><rect x="104" y="48" width="38" height="120" rx="9" fill="#202020"/><rect x="104" y="48" width="38" height="44" rx="9" fill="#E3A82B"/><rect x="115" y="40" width="16" height="10" rx="3" fill="#BDBDBD"/><rect x="64" y="96" width="6" height="56" rx="3" fill="#fff" opacity=".18"/><rect x="110" y="102" width="6" height="56" rx="3" fill="#fff" opacity=".18"/></g>`,
+  bulb: `<circle cx="100" cy="82" r="48" fill="#FFF2C2"/><circle cx="84" cy="66" r="12" fill="#fff" opacity=".8"/><path d="M80 120h40v14H80z" fill="#FFF2C2"/><path d="M94 124v-28l6 8 6-8v28" stroke="#C9A24A" stroke-width="3" fill="none"/><rect x="78" y="134" width="44" height="34" rx="5" fill="#A9AEB3"/><path d="M78 144h44M78 154h44" stroke="#868B90" stroke-width="3"/><path d="M90 168h20l-4 10h-12z" fill="#4A4D50"/>`,
+  towel: `<rect x="60" y="40" width="80" height="128" fill="#FBFAF6"/><path d="M60 168q40 18 80 0v-6H60z" fill="#E9E6DE"/><ellipse cx="100" cy="40" rx="40" ry="12" fill="#ECE9E1"/><ellipse cx="100" cy="40" rx="12" ry="4" fill="#B79E7A"/><path d="M60 74h80M60 108h80M60 142h80" stroke="#E1DDD3" stroke-width="2" stroke-dasharray="3 4"/><rect x="118" y="40" width="22" height="128" fill="#000" opacity=".05"/>`,
+  soap: `<path d="M84 34h32v22H84z" fill="#EDEDED"/><path d="M92 22h18v14H92z" fill="#D9D9D9"/><path d="M72 64q0-10 12-10h32q12 0 12 10v100q0 10-10 10H82q-10 0-10-10z" fill="#5BBE8A"/><rect x="82" y="96" width="36" height="46" rx="6" fill="#fff"/><circle cx="100" cy="114" r="7" fill="#9FE1BE"/><circle cx="108" cy="126" r="4" fill="#9FE1BE"/><rect x="112" y="64" width="10" height="100" rx="5" fill="#fff" opacity=".22"/>`,
+  candle: `<path d="M64 74h72v86q0 12-12 12H76q-12 0-12-12z" fill="#E3B374" opacity=".85"/><rect x="70" y="92" width="60" height="76" rx="6" fill="#FFF7EA"/><path d="M100 92v-10" stroke="#3A3A3A" stroke-width="3"/><path d="M100 54q14 16 0 28q-14-12 0-28z" fill="#FF9A2E"/><path d="M100 64q6 8 0 14q-6-6 0-14z" fill="#FFE07A"/><rect x="64" y="70" width="72" height="8" rx="4" fill="#C9955A"/>`,
+  tape: `<path fill-rule="evenodd" d="M100 40a62 62 0 1 1 0 124a62 62 0 1 1 0-124zm0 34a28 28 0 1 0 0 56a28 28 0 1 0 0-56z" fill="#9EA7AD"/><path fill-rule="evenodd" d="M100 66a36 36 0 1 1 0 72a36 36 0 1 1 0-72zm0 8a28 28 0 1 0 0 56a28 28 0 1 0 0-56z" fill="#C8A577"/><path d="M146 140l30 24-8 8-30-22z" fill="#9EA7AD"/><circle cx="80" cy="74" r="10" fill="#fff" opacity=".25"/>`,
+};
+async function artSticker(key) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 200 200">${ART[key]}</svg>`;
+  const img = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+  const c = document.createElement('canvas'); c.width = c.height = 400; c.getContext('2d').drawImage(img, 0, 0);
+  // crop to the drawing
+  const d = c.getContext('2d').getImageData(0, 0, 400, 400).data; let x0 = 400, y0 = 400, x1 = 0, y1 = 0;
+  for (let p = 0; p < 160000; p++) if (d[p * 4 + 3] > 8) { const x = p % 400, y = (p / 400) | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return addBorder(o);
+}
+
+/* ---------- the "slap" sound ---------- */
+let AC = null;
+function slapSound(soft) {
+  if (!KNOBS.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const len = AC.sampleRate * 0.09, buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+    const src = AC.createBufferSource(); src.buffer = buf;
+    const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = soft ? 900 : 1800;
+    const g = AC.createGain(); g.gain.value = soft ? 0.25 : 0.5;
+    src.connect(f).connect(g).connect(AC.destination); src.start();
+  } catch (e) {}
+}
+
+/* ---------- the board ---------- */
+const field = $('#field'), board = $('#board');
+function sizeUp() {
+  S = Math.round(Math.min(KNOBS.stickerSize, innerWidth / 2.5));
+  document.documentElement.style.setProperty('--s', S + 'px');
+}
+const HEAD = () => $('header').offsetHeight + 10;
+function fieldHeight() {
+  const low = items.reduce((m, it) => Math.max(m, it.y + S / 2), 0);
+  field.style.height = Math.max(innerHeight, low + 150) + 'px';
+}
+function stickerEl(it) {
+  const el = document.createElement('button');
+  el.className = 'stk'; el.dataset.id = it.id;
+  const rr = rnd(hash(it.id) || 1);
+  let pile = '';
+  const copies = Math.min(Math.max(it.qty - 1, 0), KNOBS.pileMax);
+  for (let i = 0; i < copies; i++)
+    pile += `<img class="copy" src="${it.img}" alt="" style="--dx:${(rr() - .5) * 16}px;--dy:${(rr() - .3) * 12}px;--dr:${(rr() - .5) * 22}deg">`;
+  el.innerHTML = pile + `<img class="main" src="${it.img}" alt="${esc(it.name)}"><span class="qty">×${it.qty}</span>`;
+  place(el, it);
+  return el;
+}
+function place(el, it) {
+  el.style.left = (it.x * innerWidth - S / 2) + 'px';
+  el.style.top = (it.y - S / 2) + 'px';
+  el.style.setProperty('--r', it.r + 'deg');
+  el.style.zIndex = it.z || 1;
+  el.classList.toggle('low', it.qty > 0 && it.qty <= KNOBS.lowAt);
+  el.classList.toggle('empty', it.qty <= 0);
+  el.classList.toggle('hide', filter !== 'All' && it.cat !== filter);
+}
+function render() {
+  field.innerHTML = '';
+  for (const it of items) field.appendChild(stickerEl(it));
+  fieldHeight(); chips(); counts();
+}
+function counts() {
+  const n = items.length, total = items.reduce((s, it) => s + Math.max(0, it.qty), 0);
+  $('#count').textContent = n ? `${n} things · ${total} total` : '';
+  $('#eyes').classList.toggle('on', n === 0);
+  $('#sampleBtn').classList.toggle('hidden', !items.some(it => it.sample));
+}
+function chips() {
+  const used = ['All', ...KNOBS.categories.filter(c => items.some(it => it.cat === c))];
+  if (!used.includes(filter)) filter = 'All';
+  $('#chips').innerHTML = used.map(c => {
+    const n = c === 'All' ? items.length : items.filter(it => it.cat === c).length;
+    return `<button class="chip ${c === filter ? 'on' : ''}" data-c="${c}">${c}<i>${n}</i></button>`;
+  }).join('');
+}
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  filter = b.dataset.c; chips();
+  for (const el of $$('.stk', field)) { const it = get(el.dataset.id); el.classList.toggle('hide', filter !== 'All' && it.cat !== filter); }
+});
+/* a small in-page yes/no box (pop-up alerts don't work everywhere) */
+function ask(text, yes = 'Yes', no = 'Keep') {
+  $('#askText').textContent = text; $('#askYes').textContent = yes; $('#askNo').textContent = no;
+  $('#ask').classList.add('open');
+  return new Promise(ok => {
+    $('#askYes').onclick = () => { $('#ask').classList.remove('open'); ok(true); };
+    $('#askNo').onclick = () => { $('#ask').classList.remove('open'); ok(false); };
+  });
+}
+const get = id => items.find(it => it.id === id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* find an empty spot on the board for a new sticker */
+function freeSpot() {
+  const top = HEAD() + S * 0.55, step = S * 0.82, cols = Math.max(1, Math.floor((innerWidth - 20) / step));
+  for (let row = 0; row < 200; row++) for (let c = 0; c < cols; c++) {
+    const x = (20 + step / 2 + c * step + (row % 2 ? step * 0.25 : 0)) / innerWidth;
+    const y = top + row * step;
+    if (x * innerWidth + S / 2 > innerWidth) continue;
+    if (items.every(it => Math.hypot((it.x - x) * innerWidth, it.y - y) > S * 0.78)) return { x, y };
+  }
+  return { x: 0.5, y: HEAD() + 100 };
+}
+const tiltNow = () => (Math.random() - 0.5) * 2 * KNOBS.tilt;
+const topZ = () => items.reduce((m, it) => Math.max(m, it.z || 0), 0) + 1;
+
+/* ---------- dragging and tapping stickers ---------- */
+let drag = null;
+field.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.stk'); if (!el) return;
+  const it = get(el.dataset.id);
+  drag = { el, it, sx: e.clientX, sy: e.clientY, ox: it.x * innerWidth, oy: it.y, moved: false, id: e.pointerId };
+  el.setPointerCapture(e.pointerId);
+});
+field.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!drag.moved && Math.hypot(dx, dy) < 7) return;
+  if (!drag.moved) { drag.moved = true; drag.el.classList.add('drag'); }
+  drag.el.style.left = (drag.ox + dx - S / 2) + 'px';
+  drag.el.style.top = (drag.oy + dy - S / 2) + 'px';
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { el, it, moved } = drag; drag = null;
+  if (!moved) { openDetail(it.id); return; }
+  const r = el.getBoundingClientRect(), br = field.getBoundingClientRect();
+  it.x = Math.min(0.97, Math.max(0.03, (r.left + r.width / 2 - br.left) / innerWidth));
+  it.y = Math.max(HEAD(), r.top + r.height / 2 - br.top);
+  it.r = tiltNow(); it.z = topZ();
+  el.classList.remove('drag'); place(el, it);
+  el.classList.remove('slap'); void el.offsetWidth; el.classList.add('slap');
+  slapSound(); DB.put(it); fieldHeight();
+};
+field.addEventListener('pointerup', endDrag);
+field.addEventListener('pointercancel', endDrag);
+
+/* ---------- adding a thing ---------- */
+const photo = $('#photo');
+let draft = null;           // the thing being added: {img, rawImg, cut, qty, cat}
+let photoTarget = 'add';    // 'add' or the id of a thing getting a new photo
+$('#shutter').onclick = () => { photoTarget = 'add'; photo.click(); };
+$('#addRetake').onclick = () => photo.click();
+photo.onchange = async () => {
+  const file = photo.files[0]; photo.value = ''; if (!file) return;
+  const url = URL.createObjectURL(file);
+  const raw = await loadImage(url).catch(() => null);
+  if (!raw) { URL.revokeObjectURL(url); return; }
+  if (photoTarget !== 'add') {                       // new photo for an existing thing
+    const it = get(photoTarget); const st = await makeSticker(raw, true);
+    it.img = st.img; await DB.put(it); render(); openDetail(it.id); URL.revokeObjectURL(url); return;
+  }
+  const fresh = !draft;
+  draft = Object.assign(draft || { qty: 1, cat: filter !== 'All' ? filter : KNOBS.categories[0] }, { raw, cut: true });
+  openAdd(fresh);
+  $('#addHero').innerHTML = `<img class="raw" src="${url}" alt="">`;
+  await new Promise(r => setTimeout(r, 60));          // let the screen show the photo first
+  await rebuildDraft();
+  URL.revokeObjectURL(url);
+};
+async function rebuildDraft() {
+  const st = await makeSticker(draft.raw, draft.cut);
+  draft.img = st.img;
+  $('#addHero').innerHTML = `<img class="pop main" src="${draft.img}" alt="">` +
+    `<button class="round scissors ${st.cut ? '' : 'off'}" id="cutBtn" aria-label="Cut out">✂</button>`;
+  $('#cutBtn').onclick = () => { draft.cut = !draft.cut; rebuildDraft(); };
+  slapSound(true);
+}
+function catChips(box, current, onPick) {
+  box.innerHTML = KNOBS.categories.map(c => `<button class="chip ${c === current ? 'on' : ''}" data-c="${c}">${c}</button>`).join('');
+  box.onclick = e => { const b = e.target.closest('.chip'); if (!b) return;
+    $$('.chip', box).forEach(x => x.classList.toggle('on', x === b)); onPick(b.dataset.c); };
+}
+function openAdd(fresh) {
+  $('#add').classList.add('open');
+  if (fresh) { $('#addName').value = ''; $('#addSpot').value = ''; }
+  $('#addQty').textContent = draft.qty;
+  catChips($('#addCats'), draft.cat, c => draft.cat = c);
+}
+$('#add .stepper').onclick = e => {
+  const b = e.target.closest('[data-n]'); if (!b || !draft) return;
+  draft.qty = Math.max(0, draft.qty + +b.dataset.n); $('#addQty').textContent = draft.qty;
+};
+$('#addCancel').onclick = () => { draft = null; $('#add').classList.remove('open'); };
+$('#addOk').onclick = async () => {
+  if (!draft || !draft.img) return;
+  const spot = freeSpot();
+  const it = { id: uid(), name: $('#addName').value.trim() || 'Thing', cat: draft.cat, qty: draft.qty,
+    spot: $('#addSpot').value.trim(), img: draft.img, x: spot.x, y: spot.y, r: tiltNow(), z: topZ() };
+  const from = $('#addHero img.main').getBoundingClientRect();
+  draft = null; items.push(it); await DB.put(it);
+  if (filter !== 'All' && filter !== it.cat) filter = 'All';
+  render();
+  const el = field.querySelector(`[data-id="${it.id}"]`);
+  // keep the new spot on screen, then fly the sticker down to it
+  board.scrollTop = Math.max(0, it.y - innerHeight / 2);
+  el.style.visibility = 'hidden';
+  const fly = document.createElement('img'); fly.id = 'flyer'; fly.src = it.img;
+  Object.assign(fly.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
+  document.body.appendChild(fly);
+  $('#add').classList.remove('open');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const to = el.getBoundingClientRect();
+    Object.assign(fly.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' });
+  }));
+  setTimeout(() => { fly.remove(); el.style.visibility = ''; el.classList.add('slap'); slapSound(); }, 560);
+};
+$('#addName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
+/* ---------- the detail sheet (tap a sticker) ---------- */
+let openId = null;
+function heroPile(it, bump) {
+  const rr = rnd(hash(it.id) || 1); let pile = '';
+  const copies = Math.min(Math.max(it.qty - 1, 0), KNOBS.pileMax);
+  for (let i = 0; i < copies; i++)
+    pile += `<img src="${it.img}" alt="" style="max-width:86%;max-height:86%;--dx:${(rr() - .5) * 34}px;--dy:${(rr() - .3) * 26}px;--dr:${(rr() - .5) * 26}deg">`;
+  $('#detHero').innerHTML = `<div class="pile">${pile}</div><img class="main ${bump ? 'bump' : 'pop'}" src="${it.img}" alt=""
+    style="${it.qty <= 0 ? 'filter:grayscale(1) opacity(.45)' : ''}">`;
+}
+function openDetail(id) {
+  const it = get(id); if (!it) return; openId = id;
+  heroPile(it);
+  $('#detName').value = it.name; $('#detSpot').value = it.spot || '';
+  $('#detQty').textContent = it.qty; meta(it);
+  catChips($('#detCats'), it.cat, c => { it.cat = c; meta(it); save(it); });
+  $('#detail').classList.add('open');
+}
+function meta(it) { $('#detMeta').textContent = [it.cat, it.spot].filter(Boolean).join(' · '); }
+let saveT = null;
+function save(it) { clearTimeout(saveT); saveT = setTimeout(() => DB.put(it), 250); }
+$('#detail .stepper').onclick = e => {
+  const b = e.target.closest('[data-n]'); const it = get(openId); if (!b || !it) return;
+  const n = +b.dataset.n; if (it.qty + n < 0) return;
+  it.qty += n; $('#detQty').textContent = it.qty; heroPile(it, true);
+  slapSound(n < 0); save(it);
+};
+$('#detName').oninput = e => { const it = get(openId); it.name = e.target.value.trim() || 'Thing'; save(it); };
+$('#detSpot').oninput = e => { const it = get(openId); it.spot = e.target.value.trim(); meta(it); save(it); };
+$('#detName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#detClose').onclick = () => { $('#detail').classList.remove('open'); const id = openId; openId = null; render();
+  const el = field.querySelector(`[data-id="${id}"]`); if (el) el.classList.add('slap'); };
+$('#detPhoto').onclick = () => { photoTarget = openId; photo.click(); };
+$('#detDelete').onclick = async () => {
+  const it = get(openId); if (!it || !(await ask(`Remove ${it.name}?`, 'Remove'))) return;
+  items = items.filter(x => x !== it); await DB.del(it.id);
+  $('#detail').classList.remove('open'); openId = null; render();
+};
+
+/* ---------- ⋯ menu ---------- */
+$('#menuBtn').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').classList.remove('open'); });
+$('#menu').onclick = async e => {
+  const act = e.target.dataset.act; if (!act) return; $('#menu').classList.remove('open');
+  if (act === 'tidy') tidy();
+  if (act === 'backup') {
+    const json = JSON.stringify({ app: 'stash', items });
+    const d = new Date(), name = `stash-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+    // inside Claude's preview, files are saved through Claude; on your own site, a normal download
+    const dl = window.claude?.use ? await window.claude.use('downloads').catch(() => null) : null;
+    if (dl) { dl.save({ filename: name, data: json }).catch(() => {}); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    a.download = name; a.click();
+  }
+  if (act === 'restore') $('#backupFile').click();
+  if (act === 'samples') { for (const it of items.filter(x => x.sample)) await DB.del(it.id); items = items.filter(x => !x.sample); render(); }
+  if (act === 'wipe' && await ask('Clear everything on the board?', 'Clear')) { await DB.clear(); items = []; render(); }
+};
+$('#backupFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.items)) throw 0;
+    if (!(await ask(`Replace your board with ${data.items.length} things from the backup?`, 'Replace'))) return;
+    await DB.clear(); items = data.items; for (const it of items) await DB.put(it); render();
+  } catch (err) { ask('That file is not a Stash backup.', 'OK', 'Close'); }
+};
+/* Tidy up: line stickers up in rows, grouped by category */
+function tidy() {
+  const order = [...items].sort((a, b) => KNOBS.categories.indexOf(a.cat) - KNOBS.categories.indexOf(b.cat) || a.name.localeCompare(b.name));
+  const step = S * 0.9, cols = Math.max(1, Math.floor((innerWidth - 24) / step)), left = (innerWidth - cols * step) / 2 + step / 2;
+  let i = 0, y = HEAD() + S * 0.55, lastCat = null;
+  for (const it of order) {
+    if (lastCat !== null && it.cat !== lastCat) { if (i % cols) { i = 0; y += step; } y += S * 0.15; }
+    if (i === cols) { i = 0; y += step; }
+    it.x = (left + i * step) / innerWidth; it.y = y; it.r = tiltNow() * 0.4; lastCat = it.cat; i++;
+  }
+  for (const el of $$('.stk', field)) { el.classList.add('tidy'); place(el, get(el.dataset.id)); }
+  setTimeout(() => $$('.stk', field).forEach(el => el.classList.remove('tidy')), 600);
+  fieldHeight(); items.forEach(it => DB.put(it)); slapSound(true);
+}
+
+/* ---------- googly eyes follow your finger when the board is empty ---------- */
+addEventListener('pointermove', e => {
+  if (!$('#eyes').classList.contains('on')) return;
+  for (const b of $$('#eyes b')) {
+    const r = b.parentElement.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const a = Math.atan2(e.clientY - cy, e.clientX - cx), m = Math.min(9, Math.hypot(e.clientX - cx, e.clientY - cy) / 20);
+    b.style.transform = `translate(${Math.cos(a) * m}px,${Math.sin(a) * m}px)`;
+  }
+});
+
+/* ---------- start ---------- */
+addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field)) place(el, get(el.dataset.id)); fieldHeight(); });
+(async function start() {
+  sizeUp();
+  await DB.open();
+  items = await DB.all();
+  if (!items.length && !localStorage.getItem('stash-seeded')) {
+    localStorage.setItem('stash-seeded', '1');
+    for (const s of SAMPLES) {
+      const spot = freeSpot();
+      const it = { id: uid(), name: s.name, cat: s.cat, qty: s.qty, spot: s.spot, img: await artSticker(s.art),
+        x: spot.x, y: spot.y, r: tiltNow(), z: topZ(), sample: true };
+      items.push(it); await DB.put(it);
+    }
+  }
+  items.sort((a, b) => (a.z || 0) - (b.z || 0));
+  render();
+  $$('.stk', field).forEach((el, i) => setTimeout(() => { el.classList.add('slap'); }, 60 * i));
+})();
+</script>
+</body>
+</html>
