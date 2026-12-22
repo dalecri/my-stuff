@@ -30,15 +30,15 @@
    Day colours come from KNOBS.colors; dusk and night are below.
    ============================================================ */
 :root{
-  --bg:#F4DCBC; --ink:#2B2420; --muted:#8A7766; --faint:#A8968A; --accent:#C0663F;
-  --hair:rgba(43,36,32,.12); --line:rgba(43,36,32,.28);
-  --pill:rgba(255,250,243,.72); --pill-ink:#5E5046; --card:#FFFAF3;
-  --shadow:43,36,32;
+  --bg:#F2F0EA; --dot:#D6D2C8; --ink:#1C1B19; --muted:#8B877E; --faint:#A9A59C; --accent:#C0663F;
+  --hair:rgba(28,27,25,.12); --line:rgba(28,27,25,.28);
+  --pill:rgba(255,255,255,.78); --pill-ink:#55524C; --card:#FFFFFF;
+  --shadow:28,27,25;
   --s:150px;   /* sticker size on the board (set from KNOBS by the script) */
   --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-body.dusk{--bg:#EFC3A4;--muted:#86695E;--faint:#A48478;--pill:rgba(255,244,236,.7);--card:#FFF4EC}
-body.night{--bg:#1D1B2C;--ink:#EDE6F2;--muted:#A79DB8;--faint:#7D7392;--hair:rgba(237,230,242,.12);--line:rgba(237,230,242,.3);
+body.dusk{--bg:#EFC3A4;--dot:rgba(43,36,32,.16);--muted:#86695E;--faint:#A48478;--pill:rgba(255,244,236,.7);--card:#FFF4EC}
+body.night{--bg:#1D1B2C;--dot:rgba(237,230,242,.13);--ink:#EDE6F2;--muted:#A79DB8;--faint:#7D7392;--hair:rgba(237,230,242,.12);--line:rgba(237,230,242,.3);
   --pill:rgba(46,42,66,.72);--pill-ink:#CFC6DD;--card:#28253A;--accent:#F2C14E;--shadow:0,0,0}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -76,6 +76,7 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 
 /* --- the board --- */
 #board{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+#board,.sheet{background-color:var(--bg);background-image:radial-gradient(var(--dot) 1.2px,transparent 1.4px);background-size:18px 18px}   /* dotted paper */
 #field{position:relative;width:100%}
 .stk{position:absolute;width:var(--s);height:var(--s);touch-action:pan-y;transform:rotate(var(--r));
   -webkit-touch-callout:none;transition:opacity .35s;
@@ -105,7 +106,7 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 #shutter:active{transform:translateX(-50%) scale(.96)}
 
 /* --- sheets (add + detail + categories) --- */
-.sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);
+.sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
   padding:calc(70px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));overflow-y:auto}
 .sheet.open{display:flex;animation:fade .3s both}
 @keyframes fade{from{opacity:0}}
@@ -259,9 +260,9 @@ const KNOBS = {
   tilt: 4,                 // how much stickers lean, in degrees (0 = all straight)
   holdToDrag: 200,         // on a phone: how long (ms) to hold a sticker before it lifts; a quick swipe still scrolls
   sound: true,             // little "slap" sound when a sticker lands
-  sky: true,               // colours follow the time of day: warm day, dusk after 5 PM, night after 8 PM (false = always day)
+  sky: false,              // true = colours follow the time of day (warm dusk after 5 PM, night after 8 PM)
   colors: {                // daytime colours (dusk and night are in the CSS)
-    bg: '#F4DCBC', ink: '#2B2420', muted: '#8A7766', faint: '#A8968A', accent: '#C0663F'
+    bg: '#F2F0EA', dot: '#D6D2C8', ink: '#1C1B19', muted: '#8B877E', faint: '#A9A59C', accent: '#C0663F'
   },
   categories: ['Pantry', 'Cleaning', 'Cats', 'Tools', 'Bath', 'Other'],   // starting set; add/rename/delete in ⋯ > Categories
 };
