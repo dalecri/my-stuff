@@ -833,7 +833,9 @@ addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field))
   for (const it of items) if (it.y < HEAD() + S * 0.45) { it.y = HEAD() + S * 0.45; DB.put(it); }   // nudge any sticker hiding under the header
   render();
   const lw = layoutWidth();
-  if (items.length && lw && innerWidth < lw * 0.75) tidy(true);
+  // stickers piled on top of each other (board made on a wider screen): tidy once
+  const crowded = items.filter(a => items.some(b => b !== a && Math.hypot((a.x - b.x) * innerWidth, a.y - b.y) < S * 0.45)).length;
+  if (items.length && ((lw && innerWidth < lw * 0.75) || crowded > items.length / 2)) tidy(true);
   else if (!lw) layoutWidth(innerWidth);
   $$('.stk', field).forEach((el, i) => setTimeout(() => { el.classList.add('slap'); }, 60 * i));
 })();
