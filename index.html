@@ -40,6 +40,12 @@
 body.dusk{--bg:#EFC3A4;--dot:rgba(43,36,32,.16);--muted:#86695E;--faint:#A48478;--pill:rgba(255,244,236,.7);--card:#FFF4EC}
 body.night{--bg:#1D1B2C;--dot:rgba(237,230,242,.13);--ink:#EDE6F2;--muted:#A79DB8;--faint:#7D7392;--hair:rgba(237,230,242,.12);--line:rgba(237,230,242,.3);
   --pill:rgba(46,42,66,.72);--pill-ink:#CFC6DD;--card:#28253A;--accent:#F2C14E;--shadow:0,0,0}
+/* navy dark theme: the colours are set from KNOBS.dark */
+body.dark{--hair:rgba(233,238,248,.12);--line:rgba(233,238,248,.3);--pill-ink:#C9D3E8;--shadow:3,8,22;color-scheme:dark}
+body.dark .stk.empty img,body.dark .stk.expired img{filter:grayscale(1) opacity(.3)}
+.themerow{display:flex;gap:2px;padding:2px 8px 6px;border-bottom:1px solid var(--hair);margin-bottom:4px}
+.menu .themerow button{width:auto;flex:1;padding:8px 4px;text-align:center;font-size:13px;color:var(--faint)}
+.menu .themerow button.on{color:var(--ink);font-weight:600}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--mono);overflow:hidden;transition:background-color 1.2s,color 1.2s;
@@ -240,6 +246,7 @@ body.far .stk .qty{transform:scale(.8);transform-origin:right bottom}
     <div class="menu" id="menu">
       <div class="count" id="count"></div>
       <div class="zoomrow"><button data-act="zoomout" aria-label="Zoom out">−</button><button data-act="zoomreset" id="zoomPct" aria-label="Reset zoom">100%</button><button data-act="zoomin" aria-label="Zoom in">+</button></div>
+      <div class="themerow"><button data-act="theme-light">light</button><button data-act="theme-dark">dark</button><button data-act="theme-auto">auto</button></div>
       <button data-act="buy" id="buyBtn">to buy</button>
       <button data-act="cats">categories</button>
       <button data-act="tidy">tidy up</button>
@@ -328,6 +335,11 @@ const KNOBS = {
   tilt: 4,                 // how much stickers lean, in degrees (0 = all straight)
   holdToDrag: 200,         // on a phone: how long (ms) to hold a sticker before it lifts; a quick swipe still scrolls
   sound: true,             // little "slap" sound when a sticker lands
+  theme: 'light',          // starting look: 'light', 'dark' (navy) or 'auto' (follows your phone); switch any time in ⋯
+  dark: {                  // navy dark colours (azul marino)
+    bg: '#15223D', dot: 'rgba(214,226,250,.12)', ink: '#E9EEF8', muted: '#97A5C2', faint: '#6F80A3', accent: '#E8956A',
+    card: '#1F3054', pill: 'rgba(32,49,84,.82)'
+  },
   sky: false,              // true = colours follow the time of day (warm dusk after 5 PM, night after 8 PM)
   colors: {                // daytime colours (dusk and night are in the CSS)
     bg: '#F2F0EA', dot: '#D6D2C8', ink: '#1C1B19', muted: '#8B877E', faint: '#A9A59C', accent: '#C0663F'
@@ -353,6 +365,8 @@ const SAMPLES = [
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 for (const [k, v] of Object.entries(KNOBS.colors)) document.documentElement.style.setProperty('--' + k, v);
+document.head.insertAdjacentHTML('beforeend', '<style>body.dark{' +
+  Object.entries(KNOBS.dark).map(([k, v]) => '--' + k + ':' + v).join(';') + '}</style>');
 document.title = KNOBS.title; $('#title').textContent = KNOBS.title;
 
 /* your categories, saved in this browser (⋯ > Categories to change them) */
@@ -920,6 +934,7 @@ $('#menuBtn').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle(
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').classList.remove('open'); });
 $('#menu').onclick = async e => {
   const act = e.target.dataset.act; if (!act) return;
+  if (act.startsWith('theme-')) { setTheme(act.slice(6)); return; }   // menu stays open
   if (act.startsWith('zoom')) { setZoom(act === 'zoomreset' ? 1 : Z * (act === 'zoomin' ? 1.2 : 1 / 1.2)); return; }   // menu stays open
   $('#menu').classList.remove('open');
   if (act === 'cats') openCats();
@@ -945,6 +960,19 @@ $('#backupFile').onchange = async e => {
     for (const it of items) if (it.cat && !CATS.includes(it.cat)) CATS.push(it.cat); saveCats(); render();
   } catch (err) { ask('That file is not a Stash backup.', 'OK', 'Close'); }
 };
+/* ---------- theme: light, navy dark, or auto (follows the phone's own setting) ---------- */
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+let theme = localStorage.getItem('stash-theme') || KNOBS.theme;
+function setTheme(t) {
+  theme = t; try { localStorage.setItem('stash-theme', t); } catch (e) {}
+  const dark = t === 'dark' || (t === 'auto' && darkQuery.matches);
+  document.body.classList.toggle('dark', dark);
+  if (dark) document.body.classList.remove('dusk', 'night', 'day');   // dark wins over the time-of-day colours
+  for (const b of $$('.themerow button')) b.classList.toggle('on', b.dataset.act === 'theme-' + t);
+  const meta = $('meta[name="theme-color"]'); if (meta) meta.content = dark ? KNOBS.dark.bg : KNOBS.colors.bg;
+}
+darkQuery.addEventListener?.('change', () => { if (theme === 'auto') setTheme('auto'); });
+
 /* ---------- zoom: pinch on a phone or iPad, Ctrl + scroll or ⋯ on a computer ----------
    focusY is the screen height to zoom around, so what's under your fingers stays put */
 function setZoom(z, focusY = innerHeight / 2) {
@@ -1097,6 +1125,7 @@ addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field))
   document.body.classList.toggle('far', Z < 0.8);
   try { navigator.storage?.persist?.(); } catch (e) {}
   if (KNOBS.sky) { const h = new Date().getHours(); document.body.classList.add(h >= 20 || h < 6 ? 'night' : h >= 17 ? 'dusk' : 'day'); }
+  setTheme(theme);
   sizeUp();
   await DB.open();
   items = await DB.all();
