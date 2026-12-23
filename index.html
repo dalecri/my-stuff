@@ -64,6 +64,12 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 .chip,.catrow .nm,.meta{text-transform:lowercase}   /* matches the quiet lowercase look; remove to keep your capitals */
 .dot3{padding:9px 14px;border-radius:999px;color:var(--pill-ink);font-size:14px;line-height:1}
 .dot3:hover{color:var(--ink)}
+.dot3 svg{width:15px;height:15px;display:block}
+.dot3.nudge{position:relative}
+.dot3.nudge::after{content:"";position:absolute;top:7px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--accent)}   /* time for a backup */
+.find{border:0;background:none;outline:none;font:16px var(--mono);width:min(48vw,240px);padding:6px 10px;color:var(--ink);-webkit-user-select:text;user-select:text}
+.find::placeholder{color:var(--faint)}
+.chip.grp{color:var(--faint)}
 
 /* --- menu --- */
 .menu{position:absolute;right:0;top:calc(100% + 8px);background:var(--card);border-radius:10px;padding:6px 0;display:none;min-width:210px;
@@ -73,6 +79,8 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 .menu button{display:block;width:100%;text-align:left;padding:9px 16px;font-size:14px;color:var(--pill-ink)}
 .menu button:hover{color:var(--ink);background:var(--hair)}
 .menu .danger{color:var(--accent)}
+.menu .due{color:var(--accent)}
+.menu .count b{font-weight:400;display:block}
 
 /* --- the board --- */
 #board{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
@@ -92,6 +100,17 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 .stk.drag{z-index:999!important;will-change:transform;transition:none;
   filter:drop-shadow(0 2px 2px rgba(var(--shadow),.12)) drop-shadow(0 24px 26px rgba(var(--shadow),.18))}
 .stk.slap{animation:slap .45s cubic-bezier(.2,1.3,.4,1)}
+.stk.tick{animation:tick .28s cubic-bezier(.2,1.4,.4,1)}
+@keyframes tick{0%{transform:rotate(var(--r)) scale(1.07)}100%{transform:rotate(var(--r)) scale(1)}}
+/* quick count: − and + right on the sticker's badge */
+.stk .qty.quick{padding:0 2px;display:flex;align-items:center;gap:0}
+.stk .qty.quick span{padding:0 2px}
+.stk .qb{display:grid;place-items:center;width:28px;height:28px;font-weight:600;color:var(--ink);cursor:pointer;border-radius:50%}
+.stk .qb:active{background:var(--hair)}
+/* expiry: stickers fade as the date gets close, and go grey once it has passed */
+.stk.soon img.main{opacity:calc(.45 + .55 * var(--fade));filter:saturate(calc(.25 + .75 * var(--fade)))}
+.stk.expired img{filter:grayscale(1) opacity(.35)}
+.stk.expired .qty span{color:var(--accent);font-weight:600}
 @keyframes slap{0%{transform:rotate(calc(var(--r) + 4deg)) scale(1.12)}60%{transform:rotate(var(--r)) scale(.97)}100%{transform:rotate(var(--r)) scale(1)}}
 .stk.tidy{transition:left .6s cubic-bezier(.3,1.1,.4,1), top .6s cubic-bezier(.3,1.1,.4,1), transform .6s}
 
@@ -111,13 +130,14 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 .sheet{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
   padding:calc(70px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));overflow-y:auto}
 .sheet.open{display:flex;animation:fade .3s both}
+.sheet::before,.sheet::after{content:"";flex:1 0 0}   /* centres the sheet, but lets a tall one scroll from the top */
 @keyframes fade{from{opacity:0}}
 .pillbtn{padding:10px 16px;border-radius:999px;background:var(--pill);color:var(--pill-ink);font-size:14px;line-height:1;
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .pillbtn:hover{color:var(--ink)}
 .sheet .x{position:absolute;left:20px;top:calc(20px + env(safe-area-inset-top))}
 .sheet .more{position:absolute;right:20px;top:calc(20px + env(safe-area-inset-top))}
-.hero{position:relative;width:min(64vw,300px);height:min(64vw,300px);display:grid;place-items:center;flex:0 0 auto}
+.hero{position:relative;width:min(64vw,300px,36vh);height:min(64vw,300px,36vh);display:grid;place-items:center;flex:0 0 auto}
 .hero img{position:relative;max-width:86%;max-height:86%;object-fit:contain;
   filter:drop-shadow(0 2px 2px rgba(var(--shadow),.12)) drop-shadow(0 18px 24px rgba(var(--shadow),.14))}
 .hero .raw{border-radius:12px;opacity:.45;filter:blur(1px)}
@@ -179,7 +199,20 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 .catrow .del:hover{color:var(--accent)}
 .catadd{border:0;width:100%;padding:16px 0 0;color:var(--muted);font-size:14px;text-align:left}
 .catadd:hover{color:var(--ink)}
-@media (prefers-reduced-motion:reduce){.stk.slap,.hero .pop,.hero .bump{animation:none}#flyer{transition:none}}
+/* detail fields: plain ruled rows */
+.fields{width:min(88vw,380px);margin-top:20px;border-top:1px solid var(--hair)}
+.f{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.f span{color:var(--muted);font-size:13px;white-space:nowrap}
+.f input{border:0;background:none;text-align:right;font:16px var(--mono);color:var(--ink);outline:none;padding:10px 0;min-width:0;flex:1;
+  -webkit-user-select:text;user-select:text}
+.f input::placeholder{color:var(--faint)}
+.f input[type=date]{-webkit-appearance:none;appearance:none;min-height:2.6em;display:block}
+.f input[type=date]::-webkit-date-and-time-value{text-align:right}
+/* to-buy list */
+.catrow .why{color:var(--faint);font-size:13px;padding-left:12px}
+.catrow .why.out{color:var(--accent)}
+.empty-note{color:var(--faint);font-size:14px;padding:16px 0}
+@media (prefers-reduced-motion:reduce){.stk.slap,.stk.tick,.hero .pop,.hero .bump{animation:none}#flyer{transition:none}}
 </style>
 </head>
 <body>
@@ -194,13 +227,17 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
   <nav class="nav">
     <h1 id="title">stash</h1>
     <div class="chips" id="chips"></div>
+    <input class="find hidden" id="find" type="search" placeholder="find" autocomplete="off" enterkeyhint="search" aria-label="Find a thing">
+    <button class="dot3" id="findBtn" aria-label="Find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5" stroke-linecap="round"/></svg></button>
     <button class="dot3" id="menuBtn" aria-label="Menu">⋯</button>
     <div class="menu" id="menu">
       <div class="count" id="count"></div>
+      <button data-act="buy" id="buyBtn">to buy</button>
       <button data-act="cats">categories</button>
       <button data-act="tidy">tidy up</button>
-      <button data-act="backup">save backup</button>
+      <button data-act="backup" id="backupBtn">save backup</button>
       <button data-act="restore">load backup</button>
+      <button data-act="csv">export list (csv)</button>
       <button data-act="samples" id="sampleBtn">clear sample items</button>
       <button data-act="wipe" class="danger">clear everything</button>
     </div>
@@ -216,7 +253,7 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
   <div class="hero" id="addHero"></div>
   <input class="name" id="addName" placeholder="name" autocomplete="off" enterkeyhint="done">
   <div class="cats" id="addCats"></div>
-  <div class="line"><input class="spot" id="addSpot" placeholder="where" autocomplete="off"></div>
+  <div class="line"><input class="spot" id="addSpot" placeholder="where" autocomplete="off" list="placesList"></div>
   <div class="stepper small"><button class="step" data-n="-1" aria-label="One less">−</button><div class="num" id="addQty">1</div><button class="step" data-n="1" aria-label="One more">+</button></div>
   <div class="acts">
     <button class="textbtn" id="addCancel">cancel</button>
@@ -234,9 +271,23 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
   <div class="meta" id="detMeta"></div>
   <div class="stepper"><button class="step" data-n="-1" aria-label="One less">−</button><div class="num" id="detQty">0</div><button class="step" data-n="1" aria-label="One more">+</button></div>
   <div class="cats" id="detCats"></div>
-  <div class="line"><input class="spot" id="detSpot" placeholder="where" autocomplete="off"></div>
+  <div class="fields">
+    <label class="f"><span>where</span><input id="detSpot" autocomplete="off" list="placesList" placeholder="—"></label>
+    <label class="f"><span>low at</span><input id="detLow" type="number" min="0" inputmode="numeric"></label>
+    <label class="f"><span>expires</span><input id="detExp" type="date"></label>
+    <label class="f"><span>price</span><input id="detPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="—"></label>
+    <label class="f"><span>bought</span><input id="detBought" type="date"></label>
+  </div>
   <div class="acts"><button class="textbtn danger" id="detDelete">delete</button></div>
 </div>
+
+<!-- to-buy sheet: anything low, out or expired -->
+<div class="sheet" id="buySheet">
+  <button class="pillbtn x" id="buyClose">close</button>
+  <button class="pillbtn more" id="buyCopy">copy list</button>
+  <div class="catlist" id="buyList"></div>
+</div>
+<datalist id="placesList"></datalist>
 
 <!-- categories sheet: rename, delete, add -->
 <div class="sheet" id="catsSheet">
@@ -257,7 +308,12 @@ const KNOBS = {
   outline: 0.04,           // white sticker border, as a share of the sticker's size
   cutTolerance: 46,        // how different from the background a colour must be to count as "the thing" (20 strict … 80 loose)
   photoSize: 640,          // photos are shrunk to this many pixels before cutting (smaller = lighter storage)
-  lowAt: 1,                // at this count or below, the badge turns orange
+  lowAt: 1,                // at this count or below a thing is "low" (each thing can set its own in its details)
+  quickCount: true,        // − and + right on each sticker's badge (false = tap the sticker to change counts)
+  expirySoonDays: 14,      // stickers start fading this many days before their expiry date
+  currency: 'CAD',         // for prices and the running total
+  locale: 'en-CA',         // how numbers and money are written
+  backupNudgeDays: 14,     // a small dot on ⋯ when your last backup is older than this
   pileMax: 3,              // how many extra sticker copies show behind a sticker when you have several
   tilt: 4,                 // how much stickers lean, in degrees (0 = all straight)
   holdToDrag: 200,         // on a phone: how long (ms) to hold a sticker before it lifts; a quick swipe still scrolls
@@ -295,7 +351,26 @@ let CATS = (() => { try { const c = JSON.parse(localStorage.getItem(CAT_KEY)); i
 function saveCats() { try { localStorage.setItem(CAT_KEY, JSON.stringify(CATS)); } catch (e) {} }
 
 let items = [];          // everything you keep: {id, name, cat, qty, spot, img, x, y, r, z, sample}
-let filter = 'All';      // which category chip is on
+let filter = 'All';      // which chip is on
+let group = 'type';      // chips show categories ('type') or places ('place')
+let query = '';          // what's typed in find
+
+/* which stickers show, given the chips and find */
+function matches(it) {
+  if (query) { const q = query.toLowerCase(); if (![it.name, it.cat, it.spot].some(v => (v || '').toLowerCase().includes(q))) return false; }
+  if (filter === 'All') return true;
+  return group === 'type' ? it.cat === filter : (it.spot || '') === filter;
+}
+const lowOf = it => (it.low ?? '') === '' ? KNOBS.lowAt : +it.low;
+const isLow = it => it.qty <= lowOf(it);
+function daysLeft(it) {
+  if (!it.expires) return null;
+  const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  return Math.round((new Date(it.expires + 'T00:00') - today) / 864e5);
+}
+const money = n => new Intl.NumberFormat(KNOBS.locale, { style: 'currency', currency: KNOBS.currency }).format(n || 0);
+const placesUsed = () => [...new Set(items.map(it => (it.spot || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+function applyFilter() { for (const el of $$('.stk', field)) { const it = get(el.dataset.id); if (it) el.classList.toggle('hide', !matches(it)); } }
 let S = KNOBS.stickerSize;
 
 /* ---------- saving: IndexedDB (holds photos far better than localStorage) ---------- */
@@ -497,7 +572,10 @@ function stickerEl(it) {
   const copies = Math.min(Math.max(it.qty - 1, 0), KNOBS.pileMax);
   for (let i = 0; i < copies; i++)
     pile += `<img class="copy" src="${it.img}" alt="" style="--dx:${(rr() - .5) * 16}px;--dy:${(rr() - .3) * 12}px;--dr:${(rr() - .5) * 22}deg">`;
-  el.innerHTML = pile + `<img class="main" src="${it.img}" alt="${esc(it.name)}"><span class="qty">×${it.qty}</span>`;
+  const badge = KNOBS.quickCount
+    ? `<span class="qty quick"><b class="qb" data-q="-1" aria-label="One less">−</b><span>${it.qty}</span><b class="qb" data-q="1" aria-label="One more">+</b></span>`
+    : `<span class="qty"><span>×${it.qty}</span></span>`;
+  el.innerHTML = pile + `<img class="main" src="${it.img}" alt="${esc(it.name)}">` + badge;
   place(el, it);
   return el;
 }
@@ -506,9 +584,13 @@ function place(el, it) {
   el.style.top = (it.y - S / 2) + 'px';
   el.style.setProperty('--r', it.r + 'deg');
   el.style.zIndex = it.z || 1;
-  el.classList.toggle('low', it.qty > 0 && it.qty <= KNOBS.lowAt);
+  el.classList.toggle('low', it.qty > 0 && isLow(it));
   el.classList.toggle('empty', it.qty <= 0);
-  el.classList.toggle('hide', filter !== 'All' && it.cat !== filter);
+  const d = daysLeft(it), soon = KNOBS.expirySoonDays;
+  el.classList.toggle('expired', d !== null && d < 0);
+  el.classList.toggle('soon', d !== null && d >= 0 && d <= soon);
+  if (d !== null && d >= 0 && d <= soon) el.style.setProperty('--fade', (d / soon).toFixed(2));
+  el.classList.toggle('hide', !matches(it));
 }
 function render() {
   field.innerHTML = '';
@@ -517,23 +599,40 @@ function render() {
 }
 function counts() {
   const n = items.length, total = items.reduce((s, it) => s + Math.max(0, it.qty), 0);
-  $('#count').textContent = `${n} things · ${total} in all`;
+  const worth = items.reduce((s, it) => s + (+it.price || 0) * Math.max(0, it.qty), 0);
+  const last = +localStorage.getItem('stash-last-backup') || 0, age = last ? Math.floor((Date.now() - last) / 864e5) : null;
+  $('#count').innerHTML = `<b>${n} things · ${total} in all</b>` + (worth ? `<b>worth ${esc(money(worth))}</b>` : '') +
+    `<b>last backup: ${age === null ? 'never' : age === 0 ? 'today' : age + ' d ago'}</b>`;
+  const due = items.some(it => !it.sample) && (age === null || age >= KNOBS.backupNudgeDays);
+  $('#menuBtn').classList.toggle('nudge', due); $('#backupBtn').classList.toggle('due', due);
+  const nb = toBuy().length; $('#buyBtn').textContent = nb ? `to buy (${nb})` : 'to buy';
   $('#eyes').classList.toggle('on', n === 0);
   $('#sampleBtn').classList.toggle('hidden', !items.some(it => it.sample));
 }
 function chips() {
-  const used = ['All', ...CATS.filter(c => items.some(it => it.cat === c))];
+  const places = placesUsed();
+  const list = group === 'type' ? CATS.filter(c => items.some(it => it.cat === c)) : places;
+  const used = ['All', ...list];
   if (!used.includes(filter)) filter = 'All';
-  $('#chips').innerHTML = used.map(c => {
-    const n = c === 'All' ? items.length : items.filter(it => it.cat === c).length;
-    return `<button class="chip ${c === filter ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}<i>${n}</i></button>`;
-  }).join('');
+  const count = c => c === 'All' ? items.length : items.filter(it => group === 'type' ? it.cat === c : (it.spot || '') === c).length;
+  $('#chips').innerHTML = `<button class="chip grp" data-grp aria-label="Switch between types and places">${group === 'type' ? 'type' : 'place'} ⇄</button>` +
+    used.map(c => `<button class="chip ${c === filter ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}<i>${count(c)}</i></button>`).join('');
+  $('#placesList').innerHTML = places.map(p => `<option value="${esc(p)}">`).join('');
 }
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
-  filter = b.dataset.c; chips();
-  for (const el of $$('.stk', field)) { const it = get(el.dataset.id); el.classList.toggle('hide', filter !== 'All' && it.cat !== filter); }
+  if (b.hasAttribute('data-grp')) { group = group === 'type' ? 'place' : 'type'; filter = 'All'; }
+  else filter = b.dataset.c;
+  chips(); applyFilter();
 });
+
+/* find: tap the magnifier, type a name, place or category */
+function openFind() { $('#find').classList.remove('hidden'); $('#chips').classList.add('hidden'); $('#find').focus(); }
+function closeFind() { query = ''; $('#find').value = ''; $('#find').classList.add('hidden'); $('#chips').classList.remove('hidden'); applyFilter(); }
+$('#findBtn').onclick = () => $('#find').classList.contains('hidden') ? openFind() : closeFind();
+$('#find').oninput = e => { query = e.target.value.trim(); applyFilter(); };
+$('#find').onkeydown = e => { if (e.key === 'Escape') closeFind(); if (e.key === 'Enter') e.target.blur(); };
+$('#find').onblur = () => { if (!$('#find').value.trim()) closeFind(); };
 /* a small in-page yes/no box (pop-up alerts don't work everywhere) */
 /* give it a value to show a text field; then it answers with the typed text (or false) */
 function ask(text, yes = 'Yes', no = 'Keep', value = null) {
@@ -579,7 +678,17 @@ const topZ = () => items.reduce((m, it) => Math.max(m, it.z || 0), 0) + 1;
    Drag near the top or bottom edge and the board scrolls with you. */
 let drag = null, raf = 0;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+let qtap = null;          // a press on a sticker's − or +
+function quickStep(id, n) {
+  const it = get(id); if (!it || it.qty + n < 0) return;
+  it.qty += n; DB.put(it);
+  const old = field.querySelector(`[data-id="${id}"]`), el = stickerEl(it);
+  if (old) old.replaceWith(el);
+  el.classList.add('tick'); slapSound(true); counts();
+}
 field.addEventListener('pointerdown', e => {
+  const qb = e.target.closest('.qb');
+  if (qb) { qtap = { id: qb.closest('.stk').dataset.id, n: +qb.dataset.q, pid: e.pointerId, x: e.clientX, y: e.clientY }; return; }
   const el = e.target.closest('.stk'); if (!el || drag) return;
   const it = get(el.dataset.id);
   drag = { el, it, id: e.pointerId, touch: e.pointerType !== 'mouse', on: false,
@@ -624,6 +733,11 @@ field.addEventListener('pointermove', e => {
 field.addEventListener('touchmove', e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
 field.addEventListener('contextmenu', e => { if (e.target.closest('.stk')) e.preventDefault(); });
 function endDrag(e) {
+  if (qtap && e.pointerId === qtap.pid) {
+    const q = qtap; qtap = null;
+    if (e.type === 'pointerup' && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) quickStep(q.id, q.n);
+    return;
+  }
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null; clearTimeout(d.timer); cancelAnimationFrame(raf); raf = 0;
   if (!d.on) {                                       // a tap: open the sticker
@@ -659,7 +773,7 @@ async function takePicture(file) {
     it.img = st.img; await DB.put(it); render(); openDetail(it.id); URL.revokeObjectURL(url); return;
   }
   const fresh = !draft;
-  draft = Object.assign(draft || { qty: 1, cat: filter !== 'All' ? filter : CATS[0] }, { raw, cut: true });
+  draft = Object.assign(draft || { qty: 1, cat: group === 'type' && filter !== 'All' ? filter : CATS[0] }, { raw, cut: true });
   openAdd(fresh);
   $('#addHero').innerHTML = `<img class="raw" src="${url}" alt="">`;
   await new Promise(r => setTimeout(r, 60));          // let the screen show the photo first
@@ -704,7 +818,7 @@ function catChips(box, current, onPick) {
 }
 function openAdd(fresh) {
   $('#add').classList.add('open');
-  if (fresh) { $('#addName').value = ''; $('#addSpot').value = ''; }
+  if (fresh) { $('#addName').value = ''; $('#addSpot').value = group === 'place' && filter !== 'All' ? filter : ''; }
   $('#addQty').textContent = draft.qty;
   catChips($('#addCats'), draft.cat, c => draft.cat = c);
 }
@@ -720,7 +834,7 @@ $('#addOk').onclick = async () => {
     spot: $('#addSpot').value.trim(), img: draft.img, x: spot.x, y: spot.y, r: tiltNow(), z: topZ() };
   const from = $('#addHero img.main').getBoundingClientRect();
   draft = null; items.push(it); await DB.put(it);
-  if (filter !== 'All' && filter !== it.cat) filter = 'All';
+  if (!matches(it)) { filter = 'All'; if (query) closeFind(); }
   render();
   const el = field.querySelector(`[data-id="${it.id}"]`);
   // keep the new spot on screen, then fly the sticker down to it
@@ -751,21 +865,32 @@ function openDetail(id) {
   const it = get(id); if (!it) return; openId = id;
   heroPile(it);
   $('#detName').value = it.name; $('#detSpot').value = it.spot || '';
+  $('#detLow').value = it.low ?? ''; $('#detLow').placeholder = KNOBS.lowAt;
+  $('#detExp').value = it.expires || ''; $('#detPrice').value = it.price ?? ''; $('#detBought').value = it.bought || '';
   $('#detQty').textContent = it.qty; meta(it);
   catChips($('#detCats'), it.cat, c => { it.cat = c; meta(it); save(it); });
   $('#detail').classList.add('open');
 }
-function meta(it) { $('#detMeta').textContent = [it.cat, it.spot].filter(Boolean).join(' · '); }
+function meta(it) {
+  const d = daysLeft(it);
+  const exp = d === null ? '' : d < 0 ? 'expired' : d === 0 ? 'expires today' : `expires in ${d} d`;
+  const val = (+it.price || 0) && it.qty > 1 ? `${money(it.price * it.qty)} total` : '';
+  $('#detMeta').textContent = [it.cat, it.spot, exp, val].filter(Boolean).join(' · ');
+}
 let saveT = null;
 function save(it) { clearTimeout(saveT); saveT = setTimeout(() => DB.put(it), 250); }
 $('#detail .stepper').onclick = e => {
   const b = e.target.closest('[data-n]'); const it = get(openId); if (!b || !it) return;
   const n = +b.dataset.n; if (it.qty + n < 0) return;
-  it.qty += n; $('#detQty').textContent = it.qty; heroPile(it, true);
+  it.qty += n; $('#detQty').textContent = it.qty; heroPile(it, true); meta(it);
   slapSound(n < 0); save(it);
 };
 $('#detName').oninput = e => { const it = get(openId); it.name = e.target.value.trim() || 'Thing'; save(it); };
 $('#detSpot').oninput = e => { const it = get(openId); it.spot = e.target.value.trim(); meta(it); save(it); };
+$('#detLow').oninput = e => { const it = get(openId); const v = e.target.value; if (v === '') delete it.low; else it.low = Math.max(0, +v); save(it); };
+$('#detExp').oninput = e => { const it = get(openId); it.expires = e.target.value || ''; meta(it); save(it); };
+$('#detPrice').oninput = e => { const it = get(openId); const v = e.target.value; if (v === '') delete it.price; else it.price = Math.max(0, +v); meta(it); save(it); };
+$('#detBought').oninput = e => { const it = get(openId); it.bought = e.target.value || ''; save(it); };
 $('#detName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 $('#detClose').onclick = () => { $('#detail').classList.remove('open'); const id = openId; openId = null; render();
   const el = field.querySelector(`[data-id="${id}"]`); if (el) el.classList.add('slap'); };
@@ -785,14 +910,11 @@ $('#menu').onclick = async e => {
   if (act === 'cats') openCats();
   if (act === 'tidy') tidy();
   if (act === 'backup') {
-    const json = JSON.stringify({ app: 'stash', items });
-    const d = new Date(), name = `stash-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
-    // inside Claude's preview, files are saved through Claude; on your own site, a normal download
-    const dl = window.claude?.use ? await window.claude.use('downloads').catch(() => null) : null;
-    if (dl) { dl.save({ filename: name, data: json }).catch(() => {}); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-    a.download = name; a.click();
+    const ok = await saveFile(`stash-backup-${today()}.json`, JSON.stringify({ app: 'stash', version: 2, categories: CATS, items }), 'application/json');
+    if (ok) { localStorage.setItem('stash-last-backup', Date.now()); counts(); }
   }
+  if (act === 'csv') saveFile(`stash-list-${today()}.csv`, toCSV(), 'text/csv');
+  if (act === 'buy') openBuy();
   if (act === 'restore') $('#backupFile').click();
   if (act === 'samples') { for (const it of items.filter(x => x.sample)) await DB.del(it.id); items = items.filter(x => !x.sample); render(); }
   if (act === 'wipe' && await ask('Clear everything on the board?', 'Clear')) { await DB.clear(); items = []; render(); }
@@ -804,9 +926,55 @@ $('#backupFile').onchange = async e => {
     if (!Array.isArray(data.items)) throw 0;
     if (!(await ask(`Replace your board with ${data.items.length} things from the backup?`, 'Replace'))) return;
     await DB.clear(); items = data.items; for (const it of items) await DB.put(it);
+    if (Array.isArray(data.categories)) for (const c of data.categories) if (!CATS.includes(c)) CATS.push(c);
     for (const it of items) if (it.cat && !CATS.includes(it.cat)) CATS.push(it.cat); saveCats(); render();
   } catch (err) { ask('That file is not a Stash backup.', 'OK', 'Close'); }
 };
+/* ---------- files: backup and the csv list ---------- */
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+async function saveFile(name, text, type) {
+  // inside Claude's preview, files are saved through Claude; on your own site, a normal download
+  const dl = window.claude?.use ? await window.claude.use('downloads').catch(() => null) : null;
+  if (dl) { try { await dl.save({ filename: name, data: text }); return true; } catch (e) { return false; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+function toCSV() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [['name', 'category', 'place', 'count', 'price', 'value', 'bought', 'expires']];
+  for (const it of items) rows.push([it.name, it.cat, it.spot, it.qty, it.price ?? '', (+it.price || 0) ? (it.price * it.qty).toFixed(2) : '', it.bought, it.expires]);
+  return rows.map(r => r.map(q).join(',')).join('\n');
+}
+
+/* ---------- to buy: anything out, low or expired ---------- */
+function toBuy() {
+  return items.filter(it => it.qty <= 0 || isLow(it) || (daysLeft(it) ?? 1) < 0)
+    .map(it => ({ it, why: (daysLeft(it) ?? 1) < 0 ? 'expired' : it.qty <= 0 ? 'out' : 'low' }))
+    .sort((a, b) => ['out', 'expired', 'low'].indexOf(a.why) - ['out', 'expired', 'low'].indexOf(b.why) || a.it.name.localeCompare(b.it.name));
+}
+function openBuy() {
+  const list = toBuy();
+  $('#buyList').innerHTML = list.length
+    ? list.map(({ it, why }) => `<div class="catrow"><button class="nm" data-id="${it.id}">${esc(it.name)}<i>${it.qty}${it.spot ? ' · ' + esc(it.spot) : ''}</i></button><span class="why ${why === 'low' ? '' : 'out'}">${why}</span></div>`).join('')
+    : `<div class="empty-note">nothing to buy</div>`;
+  $('#buyCopy').classList.toggle('hidden', !list.length); $('#buyCopy').textContent = 'copy list';
+  $('#buySheet').classList.add('open');
+}
+$('#buyClose').onclick = () => $('#buySheet').classList.remove('open');
+$('#buyList').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; $('#buySheet').classList.remove('open'); openDetail(b.dataset.id); };
+$('#buyCopy').onclick = async () => {
+  const text = toBuy().map(({ it, why }) => `- ${it.name} (${why === 'low' ? it.qty + ' left' : why})`).join('\n');
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+  }
+  $('#buyCopy').textContent = ok ? 'copied' : 'copy failed';
+  setTimeout(() => $('#buyCopy').textContent = 'copy list', 1600);
+};
+
 /* ---------- categories sheet: tap a name to rename, ✕ to delete ---------- */
 function openCats() { renderCats(); $('#catsSheet').classList.add('open'); }
 function renderCats() {
@@ -824,7 +992,7 @@ $('#catList').onclick = async e => {
     if (CATS.some(c => c.toLowerCase() === name.toLowerCase() && c !== old)) { await ask(`${name} already exists.`, 'OK', 'Close'); return; }
     CATS[+ren.dataset.i] = name; saveCats();
     for (const it of items.filter(it => it.cat === old)) { it.cat = name; await DB.put(it); }
-    if (filter === old) filter = name;
+    if (group === 'type' && filter === old) filter = name;
   }
   if (del) {
     const c = CATS[+del.dataset.del], n = items.filter(it => it.cat === c).length;
@@ -870,6 +1038,7 @@ addEventListener('pointermove', e => {
 /* ---------- start ---------- */
 addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field)) place(el, get(el.dataset.id)); fieldHeight(); });
 (async function start() {
+  try { navigator.storage?.persist?.(); } catch (e) {}
   if (KNOBS.sky) { const h = new Date().getHours(); document.body.classList.add(h >= 20 || h < 6 ? 'night' : h >= 17 ? 'dusk' : 'day'); }
   sizeUp();
   await DB.open();
