@@ -111,6 +111,9 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 .stk .qty.quick span{padding:0 2px}
 .stk .qb{display:grid;place-items:center;width:28px;height:28px;font-weight:600;color:var(--ink);cursor:pointer;border-radius:50%}
 .stk .qb:active{background:var(--hair)}
+/* zoomed out: just the number, smaller, so the board stays tidy (tap a sticker to change it) */
+body.far .stk .qb{display:none}
+body.far .stk .qty{transform:scale(.8);transform-origin:right bottom}
 /* expiry: stickers fade as the date gets close, and go grey once it has passed */
 .stk.soon img.main{opacity:calc(.45 + .55 * var(--fade));filter:saturate(calc(.25 + .75 * var(--fade)))}
 .stk.expired img{filter:grayscale(1) opacity(.35)}
@@ -953,6 +956,7 @@ function setZoom(z, focusY = innerHeight / 2) {
   fieldHeight();
   board.scrollTop = toScreenY(boardY) - focusY;
   $('#zoomPct').textContent = Math.round(Z * 100) + '%';
+  document.body.classList.toggle('far', Z < 0.8);
   clearTimeout(setZoom.t); setZoom.t = setTimeout(() => { try { localStorage.setItem('stash-zoom', Z); } catch (e) {} }, 300);
 }
 let pinch = null;
@@ -1090,6 +1094,7 @@ addEventListener('pointermove', e => {
 addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field)) place(el, get(el.dataset.id)); fieldHeight(); });
 (async function start() {
   $('#zoomPct').textContent = Math.round(Z * 100) + '%';
+  document.body.classList.toggle('far', Z < 0.8);
   try { navigator.storage?.persist?.(); } catch (e) {}
   if (KNOBS.sky) { const h = new Date().getHours(); document.body.classList.add(h >= 20 || h < 6 ? 'night' : h >= 17 ? 'dusk' : 'day'); }
   sizeUp();
