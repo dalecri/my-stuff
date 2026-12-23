@@ -81,6 +81,10 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
 .menu .danger{color:var(--accent)}
 .menu .due{color:var(--accent)}
 .menu .count b{font-weight:400;display:block}
+.zoomrow{display:flex;align-items:center;justify-content:space-between;padding:2px 8px 6px;border-bottom:1px solid var(--hair);margin-bottom:4px}
+.menu .zoomrow button{width:auto;padding:8px 12px;font-size:16px;text-align:center}
+.menu .zoomrow #zoomPct{font-size:13px;color:var(--faint)}
+#board{touch-action:pan-y}   /* the page itself never zooms; pinching zooms the board instead */
 
 /* --- the board --- */
 #board{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
@@ -232,6 +236,7 @@ h1{font:600 14px/1 var(--mono);margin:0;padding:9px 12px 9px 14px;white-space:no
     <button class="dot3" id="menuBtn" aria-label="Menu">⋯</button>
     <div class="menu" id="menu">
       <div class="count" id="count"></div>
+      <div class="zoomrow"><button data-act="zoomout" aria-label="Zoom out">−</button><button data-act="zoomreset" id="zoomPct" aria-label="Reset zoom">100%</button><button data-act="zoomin" aria-label="Zoom in">+</button></div>
       <button data-act="buy" id="buyBtn">to buy</button>
       <button data-act="cats">categories</button>
       <button data-act="tidy">tidy up</button>
@@ -314,6 +319,8 @@ const KNOBS = {
   currency: 'CAD',         // for prices and the running total
   locale: 'en-CA',         // how numbers and money are written
   backupNudgeDays: 14,     // a small dot on ⋯ when your last backup is older than this
+  zoomMin: 0.4,            // smallest zoom (pinch in, ⋯ −, or Ctrl + scroll)
+  zoomMax: 1.8,            // biggest zoom
   pileMax: 3,              // how many extra sticker copies show behind a sticker when you have several
   tilt: 4,                 // how much stickers lean, in degrees (0 = all straight)
   holdToDrag: 200,         // on a phone: how long (ms) to hold a sticker before it lifts; a quick swipe still scrolls
@@ -555,13 +562,16 @@ function slapSound(soft) {
 
 /* ---------- the board ---------- */
 const field = $('#field'), board = $('#board');
+let Z = (() => { const z = +localStorage.getItem('stash-zoom'); return z > 0 ? z : 1; })();   // this device's zoom
 function sizeUp() {
   S = Math.round(Math.min(KNOBS.stickerSize, innerWidth / 2.5));
-  document.documentElement.style.setProperty('--s', S + 'px');
+  document.documentElement.style.setProperty('--s', (S * Z) + 'px');
 }
+const toScreenX = x => innerWidth / 2 + (x * innerWidth - innerWidth / 2) * Z;   // board → screen
+const toScreenY = y => HEAD() + (y - HEAD()) * Z;
 const HEAD = () => Math.max($('header').offsetHeight, 70) + 24;   // keep stickers below the title and chips
 function fieldHeight() {
-  const low = items.reduce((m, it) => Math.max(m, it.y + S / 2), 0);
+  const low = items.reduce((m, it) => Math.max(m, toScreenY(it.y) + S * Z / 2), 0);
   field.style.height = Math.max(innerHeight, low + 150) + 'px';
 }
 function stickerEl(it) {
@@ -580,8 +590,8 @@ function stickerEl(it) {
   return el;
 }
 function place(el, it) {
-  el.style.left = (it.x * innerWidth - S / 2) + 'px';
-  el.style.top = (it.y - S / 2) + 'px';
+  el.style.left = (toScreenX(it.x) - S * Z / 2) + 'px';
+  el.style.top = (toScreenY(it.y) - S * Z / 2) + 'px';
   el.style.setProperty('--r', it.r + 'deg');
   el.style.zIndex = it.z || 1;
   el.classList.toggle('low', it.qty > 0 && isLow(it));
@@ -746,8 +756,8 @@ function endDrag(e) {
   }
   const it = d.it, el = d.el;
   const dx = d.cx - d.sx, dy = d.cy - d.sy + (board.scrollTop - d.st);
-  it.x = clamp((it.x * innerWidth + dx) / innerWidth, 0.03, 0.97);
-  it.y = Math.max(HEAD(), it.y + dy);
+  it.x = clamp((it.x * innerWidth + dx / Z) / innerWidth, 0.03, 0.97);
+  it.y = Math.max(HEAD(), it.y + dy / Z);
   it.r = tiltNow(); it.z = topZ();
   el.classList.remove('drag'); el.style.transform = ''; place(el, it);
   el.classList.remove('slap'); void el.offsetWidth; el.classList.add('slap');
@@ -906,7 +916,9 @@ $('#detDelete').onclick = async () => {
 $('#menuBtn').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').classList.remove('open'); });
 $('#menu').onclick = async e => {
-  const act = e.target.dataset.act; if (!act) return; $('#menu').classList.remove('open');
+  const act = e.target.dataset.act; if (!act) return;
+  if (act.startsWith('zoom')) { setZoom(act === 'zoomreset' ? 1 : Z * (act === 'zoomin' ? 1.2 : 1 / 1.2)); return; }   // menu stays open
+  $('#menu').classList.remove('open');
   if (act === 'cats') openCats();
   if (act === 'tidy') tidy();
   if (act === 'backup') {
@@ -930,6 +942,45 @@ $('#backupFile').onchange = async e => {
     for (const it of items) if (it.cat && !CATS.includes(it.cat)) CATS.push(it.cat); saveCats(); render();
   } catch (err) { ask('That file is not a Stash backup.', 'OK', 'Close'); }
 };
+/* ---------- zoom: pinch on a phone or iPad, Ctrl + scroll or ⋯ on a computer ----------
+   focusY is the screen height to zoom around, so what's under your fingers stays put */
+function setZoom(z, focusY = innerHeight / 2) {
+  z = clamp(z, KNOBS.zoomMin, KNOBS.zoomMax);
+  if (Math.abs(z - Z) < 0.001) return;
+  const boardY = HEAD() + (board.scrollTop + focusY - HEAD()) / Z;   // which board spot is under the focus
+  Z = z; sizeUp();
+  for (const el of $$('.stk', field)) { const it = get(el.dataset.id); if (it) place(el, it); }
+  fieldHeight();
+  board.scrollTop = toScreenY(boardY) - focusY;
+  $('#zoomPct').textContent = Math.round(Z * 100) + '%';
+  clearTimeout(setZoom.t); setZoom.t = setTimeout(() => { try { localStorage.setItem('stash-zoom', Z); } catch (e) {} }, 300);
+}
+let pinch = null;
+board.addEventListener('touchstart', e => {
+  if (e.touches.length !== 2 || (drag && drag.on)) return;
+  if (drag) { clearTimeout(drag.timer); drag = null; }                // two fingers: it's a pinch, not a drag
+  const [a, b] = e.touches;
+  pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: Z };
+}, { passive: true });
+board.addEventListener('touchmove', e => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  const midY = (a.clientY + b.clientY) / 2;
+  cancelAnimationFrame(pinch.raf);
+  pinch.raf = requestAnimationFrame(() => setZoom(pinch ? pinch.z * d / pinch.d : Z, midY));
+}, { passive: false });
+board.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+board.addEventListener('wheel', e => {                                  // Ctrl + scroll, or a trackpad pinch
+  if (!e.ctrlKey) return;
+  e.preventDefault(); setZoom(Z * Math.exp(-e.deltaY * 0.01), e.clientY);
+}, { passive: false });
+// Safari's own pinch gestures: stop the page zooming; on a Mac trackpad, zoom the board
+let gz = 1;
+addEventListener('gesturestart', e => { e.preventDefault(); gz = Z; });
+addEventListener('gesturechange', e => { e.preventDefault(); if (!pinch && !('ontouchstart' in window)) setZoom(gz * e.scale, e.clientY); });
+addEventListener('gestureend', e => e.preventDefault());
+
 /* ---------- files: backup and the csv list ---------- */
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 async function saveFile(name, text, type) {
@@ -1038,6 +1089,7 @@ addEventListener('pointermove', e => {
 /* ---------- start ---------- */
 addEventListener('resize', () => { sizeUp(); for (const el of $$('.stk', field)) place(el, get(el.dataset.id)); fieldHeight(); });
 (async function start() {
+  $('#zoomPct').textContent = Math.round(Z * 100) + '%';
   try { navigator.storage?.persist?.(); } catch (e) {}
   if (KNOBS.sky) { const h = new Date().getHours(); document.body.classList.add(h >= 20 || h < 6 ? 'night' : h >= 17 ? 'dusk' : 'day'); }
   sizeUp();
